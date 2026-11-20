@@ -258,7 +258,7 @@ variable "agent_registry_services" {
       pkce_support_enabled         = optional(bool, true)
       scopes                       = optional(list(string), [])
     }))
-    protocol = optional(string, "HTTP_JSON")
+    protocol = optional(string)
     type     = optional(string, "endpoint")
     url      = optional(string)
   }))
@@ -285,8 +285,17 @@ variable "agent_registry_services" {
     condition = alltrue([
       for k, v in var.agent_registry_services :
       contains(["JSONRPC", "GRPC", "HTTP_JSON"], v.protocol)
+      if v.protocol != null
     ])
     error_message = "The protocol must be one of 'JSONRPC', 'GRPC', 'HTTP_JSON'."
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.agent_registry_services :
+      v.protocol == null || v.protocol == "JSONRPC"
+      if v.type == "mcp_server"
+    ])
+    error_message = "The protocol must be 'JSONRPC' when 'type' is 'mcp_server'."
   }
   validation {
     condition = alltrue([
