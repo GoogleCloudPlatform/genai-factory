@@ -56,7 +56,7 @@ The stage deploys the agent with an [agent identity](https://docs.cloud.google.c
 The platform grants the agents in the project a default set of roles, such as writing logs and traces and calling models. This stage grants the agent identity the one additional role it needs to use Firestore, `roles/datastore.user`. As the identity only exists once the agent is created, the grant is made in this stage, and the [0-prereqs](../0-prereqs/README.md) stage only lets the stage service account grant that role.
 
 > [!NOTE]
-> The role is granted right after the agent is created, and it can take about a minute to propagate. The first query after a fresh deploy may fail with `403 PERMISSION_DENIED` from Firestore: wait a moment and retry.
+> The role is granted right after the agent is created, and it can take a few minutes to propagate. Until then, queries after a fresh deploy may fail with `403 PERMISSION_DENIED` from Firestore, sometimes intermittently: wait a few minutes and retry.
 
 ### Runtime-bound tokens and model location
 
