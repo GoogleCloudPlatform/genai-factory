@@ -67,7 +67,7 @@ iam_by_principals:
     - roles/datastore.owner
 
 # Delegated grant: iac-rw can set project IAM, but the condition limits it to
-# granting the agent identity the roles it needs in 1-apps.
+# granting the agent identity the role it needs in 1-apps.
 iam_bindings:
   iac_rw_project_iam_delegated:
     members:
@@ -78,4 +78,4 @@ iam_bindings:
       description: Automation service account delegated grants.
       expression: >-
         api.getAttribute('iam.googleapis.com/modifiedGrantsByRole',
-        []).hasOnly(['roles/datastore.user', 'roles/storage.objectViewer'])
+        []).hasOnly(['roles/datastore.user'])

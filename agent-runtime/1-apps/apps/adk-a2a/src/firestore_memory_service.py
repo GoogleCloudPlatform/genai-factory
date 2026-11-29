@@ -16,11 +16,34 @@ import time
 import uuid
 from typing import Optional
 
+from google.auth.transport import mtls
 from google.cloud import firestore
 from google.adk.memory.base_memory_service import BaseMemoryService, SearchMemoryResponse
 from google.adk.memory.memory_entry import MemoryEntry
 from google.adk.sessions import Session
 from google.genai import types
+
+
+def _new_firestore_client(project_id: str, database: Optional[str]):
+  """Returns a Firestore client that uses mTLS when a client cert is set.
+
+  firestore.AsyncClient opens its own one-way TLS channel to
+  firestore.googleapis.com, which rejects the runtime-bound tokens of an
+  agent identity. When mTLS is active, let the GAPIC client set up the
+  transport, so that it uses firestore.mtls.googleapis.com and the client
+  certificate.
+  """
+  client = firestore.AsyncClient(project=project_id, database=database)
+  if mtls.should_use_client_cert():
+    from google.cloud.firestore_v1.services.firestore import (async_client as
+                                                              gapic_async_client
+                                                             )
+    client._firestore_api_internal = gapic_async_client.FirestoreAsyncClient(
+        credentials=client._credentials,
+        client_info=client._client_info,
+        client_options=client._client_options,
+    )
+  return client
 
 
 class FirestoreMemoryService(BaseMemoryService):
@@ -41,8 +64,7 @@ class FirestoreMemoryService(BaseMemoryService):
     except RuntimeError:
       loop = None
     if self._db is None or self._loop != loop:
-      self._db = firestore.AsyncClient(project=self.project_id,
-                                       database=self.database)
+      self._db = _new_firestore_client(self.project_id, self.database)
       self._loop = loop
     return self._db
 

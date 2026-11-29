@@ -136,8 +136,7 @@ values:
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.bindings["iac_rw_project_iam_delegated"]:
     condition:
       - description: Automation service account delegated grants.
-        expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user',
-          'roles/storage.objectViewer'])
+        expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user'])
         title: iac_rw_delegated_grants
     members:
       - serviceAccount:iac-rw@your-prefix-gf-ar-0.iam.gserviceaccount.com
