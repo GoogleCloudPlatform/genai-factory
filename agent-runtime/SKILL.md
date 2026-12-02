@@ -67,7 +67,7 @@ terraform apply -replace="module.agent.google_vertex_ai_reasoning_engine.unmanag
 
 | Symptom / Error | Cause | Fix |
 | :--- | :--- | :--- |
-| Reasoning Engine rejects `GOOGLE_CLOUD_LOCATION` in `env` | `GOOGLE_CLOUD_LOCATION` is reserved by Vertex AI Agent Engine | Pass `REGION` via Terraform env vars and set `os.environ["GOOGLE_CLOUD_LOCATION"] = "eu" if REGION.startswith("europe") else "us"` inside [`agent.py`](./1-apps/apps/adk/agent.py) at import time and in `session_service_builder()` / `_init_adk()`. |
+| Reasoning Engine rejects `GOOGLE_CLOUD_LOCATION` in `env` | `GOOGLE_CLOUD_LOCATION` is reserved by Vertex AI Agent Engine | Set `agent_runtime_config.model_location` (passed as `MODEL_LOCATION`); [`agent.py`](./1-apps/apps/adk/agent.py) copies it into `os.environ["GOOGLE_CLOUD_LOCATION"]` at import time and in `session_service_builder()` / `_init_adk()`. |
 | Outbound HTTP tool calls time out under PSC-I | PSC-I instances have no direct internet access | Route external requests through `http://{config.PROXY_ADDRESS}:{config.PROXY_PORT}` (`10.0.0.100:443`) and allow the target host in `0-prereqs` `networking_config.proxy_config.policy_rules`. |
 | `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY'` | `agent_gateway_ids` set on an agent deployed with `identity_type = "SERVICE_ACCOUNT"` | Keep the stage default `identity_type = "AGENT_IDENTITY"` in [`1-apps/main.tf`](./1-apps/main.tf). |
 | Agent gets `403 PERMISSION_DENIED` on Firestore right after the first deploy | `roles/datastore.user` is granted to the agent identity after the Reasoning Engine is created and takes a few minutes to propagate (failures can be intermittent until then) | Wait a few minutes and retry. |

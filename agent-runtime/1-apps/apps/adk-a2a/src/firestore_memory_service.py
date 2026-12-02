@@ -34,7 +34,7 @@ def _new_firestore_client(project_id: str, database: Optional[str]):
   certificate.
   """
   client = firestore.AsyncClient(project=project_id, database=database)
-  if mtls.should_use_client_cert():
+  if mtls.should_use_client_cert() and client._emulator_host is None:
     from google.cloud.firestore_v1.services.firestore import (async_client as
                                                               gapic_async_client
                                                              )

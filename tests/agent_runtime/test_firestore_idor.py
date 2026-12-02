@@ -976,14 +976,18 @@ def test_authenticated_call_context_builder_verifies_tokens(
         "adk-session", "a2a-session", "a2a-artifact", "a2a-memory", "a2a-task"
     ],
 )
-@pytest.mark.parametrize("use_client_cert", [False, True],
-                         ids=["no-mtls", "mtls"])
+@pytest.mark.parametrize(
+    ("use_client_cert", "emulator_host"),
+    [(False, None), (True, None), (True, "localhost:8080")],
+    ids=["no-mtls", "mtls", "mtls-emulator"],
+)
 def test_firestore_client_uses_gapic_transport_with_mtls(
     monkeypatch: pytest.MonkeyPatch,
     service_path: Path,
     use_client_cert: bool,
+    emulator_host: Optional[str],
 ) -> None:
-  """Verifies the GAPIC client takes over transport setup only under mTLS."""
+  """Verifies the GAPIC client takes over transport only under mTLS."""
   _ensure_runtime_sdk_stubs(monkeypatch)
   if service_path.name == "firestore_task_store.py":
     _, _, mod, _, _ = _load_adk_a2a_package(monkeypatch)
@@ -994,6 +998,7 @@ def test_firestore_client_uses_gapic_transport_with_mtls(
   base_client = py_types.SimpleNamespace(_credentials="creds",
                                          _client_info="info",
                                          _client_options=None,
+                                         _emulator_host=emulator_host,
                                          _firestore_api_internal=None)
   monkeypatch.setattr(mod.firestore, "AsyncClient", lambda **kw: base_client)
   monkeypatch.setattr(mod.mtls, "should_use_client_cert",
@@ -1017,7 +1022,7 @@ def test_firestore_client_uses_gapic_transport_with_mtls(
   client = mod._new_firestore_client("test-project", "agent-0")
 
   assert client is base_client
-  if use_client_cert:
+  if use_client_cert and emulator_host is None:
     gapic_mod.FirestoreAsyncClient.assert_called_once_with(
         credentials="creds", client_info="info", client_options=None)
     assert client._firestore_api_internal == "gapic-client"
