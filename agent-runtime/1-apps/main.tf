@@ -23,10 +23,6 @@ locals {
   enable_psc_i = (
     !local.use_agent_gateways && var.network_attachment_id != null
   )
-  iam_principals = {
-    for k, v in var.service_accounts
-    : k => v.email
-  }
   use_agent_gateways = (
     var.agent_gateway_ids.egress != null
     || var.agent_gateway_ids.ingress != null
@@ -65,16 +61,22 @@ module "agent" {
     environment_variables = {
       ENABLE_PSC_I       = local.enable_psc_i && var.agent_runtime_config.enable_psc_i
       FIRESTORE_DATABASE = var.name
+      MODEL_LOCATION     = var.agent_runtime_config.model_location
       PROJECT_ID         = var.project_id
       PROXY_ADDRESS      = var.proxy_config.ip_address
       PROXY_PORT         = var.proxy_config.port
       REGION             = var.region
+      # Agent identities get runtime-bound tokens by default, which need
+      # mTLS. The multi-regional Vertex AI endpoints (eu, us) do not support
+      # mTLS yet (b/516639695, b/543491384), so the stage turns them off by
+      # default. Set it to true with model_location = "global".
+      GOOGLE_API_ENABLE_RUNTIME_BOUND_TOKEN = tostring(var.agent_runtime_config.enable_runtime_bound_token)
       # Enable ADK logging and tracing
       # For other frameworks see https://docs.cloud.google.com/agent-builder/agent-engine/manage/tracing#adk
       GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY         = tostring(var.agent_runtime_config.enable_adk_telemetry),
       OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = tostring(var.agent_runtime_config.enable_adk_msg_capture),
     }
-    identity_type = "SERVICE_ACCOUNT"
+    identity_type = "AGENT_IDENTITY"
     max_instances = var.agent_runtime_config.max_instances
     min_instances = var.agent_runtime_config.min_instances
   }
@@ -105,13 +107,15 @@ module "agent" {
       }
     } : {}
   }
+  # The agent runs under its own agent identity. The module grants it
+  # these roles; the platform grants the defaults (logging, tracing,
+  # inference) through roles/aiplatform.agentDefaultAccess.
   service_account_config = {
     create = false
-    email  = var.service_account_emails["service-01/gf-ar-0"]
+    roles  = ["roles/datastore.user"]
   }
   context = {
-    iam_principals = local.iam_principals
-    networks       = var.vpc_self_links
+    networks = var.vpc_self_links
   }
 }
 

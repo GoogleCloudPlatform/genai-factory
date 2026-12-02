@@ -25,14 +25,16 @@ variable "agent_gateway_ids" {
 variable "agent_runtime_config" {
   description = "The agent configuration."
   type = object({
-    agent_framework        = optional(string, "google-adk")
-    class_methods          = optional(string)
-    enable_adk_telemetry   = optional(bool, true)
-    enable_adk_msg_capture = optional(bool, true)
-    enable_psc_i           = optional(bool, true)
-    max_instances          = optional(number, 5)
-    min_instances          = optional(number, 1)
-    python_version         = optional(string, "3.13")
+    agent_framework            = optional(string, "google-adk")
+    class_methods              = optional(string)
+    enable_adk_telemetry       = optional(bool, true)
+    enable_adk_msg_capture     = optional(bool, true)
+    enable_psc_i               = optional(bool, true)
+    enable_runtime_bound_token = optional(bool, false)
+    max_instances              = optional(number, 5)
+    min_instances              = optional(number, 1)
+    model_location             = optional(string, "eu")
+    python_version             = optional(string, "3.13")
   })
   nullable = false
   default  = {}
@@ -110,9 +112,9 @@ variable "region" {
   nullable    = false
 }
 
-# Expected keys: service-01/gf-ar-0, service-01/iac-rw
+# Expected keys: service-01/iac-rw
 variable "service_account_emails" {
-  description = "The service account emails. Each element is the email of the service account or the key of the map var.service_accounts."
+  description = "The service account emails."
   type        = map(string)
   nullable    = false
 }

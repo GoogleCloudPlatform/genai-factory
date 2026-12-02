@@ -115,6 +115,7 @@ def _ensure_runtime_sdk_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
   try:
     import a2a.auth.user  # noqa: F401
     import google.adk.sessions  # noqa: F401
+    import google.auth.transport.mtls  # noqa: F401
     import google.auth.transport.requests  # noqa: F401
     import google.cloud.firestore  # noqa: F401
     import starlette.requests  # noqa: F401
@@ -144,6 +145,8 @@ def _ensure_runtime_sdk_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
 
   # google.auth & google.oauth2.id_token
   transport_mod = _ensure_pkg("google.auth.transport")
+  mtls_mod = _ensure_pkg("google.auth.transport.mtls")
+  mtls_mod.should_use_client_cert = lambda: False  # type: ignore[attr-defined]
 
   class _StubTransportRequest:
     pass
@@ -958,3 +961,71 @@ def test_authenticated_call_context_builder_verifies_tokens(
   assert ref1.id != ref2.id
   assert ref_none.id != ref_lit.id
   assert "/" not in ref_none.id
+
+
+@pytest.mark.parametrize(
+    "service_path",
+    [
+        ADK_DIR / "src/firestore_session_service.py",
+        ADK_A2A_DIR / "src/firestore_session_service.py",
+        ADK_A2A_DIR / "src/firestore_artifact_service.py",
+        ADK_A2A_DIR / "src/firestore_memory_service.py",
+        ADK_A2A_DIR / "src/firestore_task_store.py",
+    ],
+    ids=[
+        "adk-session", "a2a-session", "a2a-artifact", "a2a-memory", "a2a-task"
+    ],
+)
+@pytest.mark.parametrize(
+    ("use_client_cert", "emulator_host"),
+    [(False, None), (True, None), (True, "localhost:8080")],
+    ids=["no-mtls", "mtls", "mtls-emulator"],
+)
+def test_firestore_client_uses_gapic_transport_with_mtls(
+    monkeypatch: pytest.MonkeyPatch,
+    service_path: Path,
+    use_client_cert: bool,
+    emulator_host: Optional[str],
+) -> None:
+  """Verifies the GAPIC client takes over transport only under mTLS."""
+  _ensure_runtime_sdk_stubs(monkeypatch)
+  if service_path.name == "firestore_task_store.py":
+    _, _, mod, _, _ = _load_adk_a2a_package(monkeypatch)
+  else:
+    mod = _load_file_module(
+        f"mtls_{service_path.parent.parent.name}_{service_path.stem}",
+        service_path)
+  base_client = py_types.SimpleNamespace(_credentials="creds",
+                                         _client_info="info",
+                                         _client_options=None,
+                                         _emulator_host=emulator_host,
+                                         _firestore_api_internal=None)
+  monkeypatch.setattr(mod.firestore, "AsyncClient", lambda **kw: base_client)
+  monkeypatch.setattr(mod.mtls, "should_use_client_cert",
+                      lambda: use_client_cert)
+  gapic_mod = py_types.ModuleType(
+      "google.cloud.firestore_v1.services.firestore.async_client")
+  gapic_mod.FirestoreAsyncClient = MagicMock(  # type: ignore[attr-defined]
+      return_value="gapic-client")
+  for name in ("google.cloud.firestore_v1",
+               "google.cloud.firestore_v1.services",
+               "google.cloud.firestore_v1.services.firestore"):
+    if name not in sys.modules:
+      pkg = py_types.ModuleType(name)
+      pkg.__path__ = []  # type: ignore[attr-defined]
+      monkeypatch.setitem(sys.modules, name, pkg)
+  monkeypatch.setitem(sys.modules, gapic_mod.__name__, gapic_mod)
+  monkeypatch.setattr(
+      sys.modules["google.cloud.firestore_v1.services.firestore"],
+      "async_client", gapic_mod, raising=False)
+
+  client = mod._new_firestore_client("test-project", "agent-0")
+
+  assert client is base_client
+  if use_client_cert and emulator_host is None:
+    gapic_mod.FirestoreAsyncClient.assert_called_once_with(
+        credentials="creds", client_info="info", client_options=None)
+    assert client._firestore_api_internal == "gapic-client"
+  else:
+    gapic_mod.FirestoreAsyncClient.assert_not_called()
+    assert client._firestore_api_internal is None

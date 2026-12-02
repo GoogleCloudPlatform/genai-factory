@@ -47,10 +47,39 @@ agent_gateway_ids = {
 An egress gateway only lets the agent reach destinations it is authorized for. Grant that authorization in the `ge-agent-platform` stage, naming the agent by the `agent_identity` output of this stage.
 
 > [!IMPORTANT]
-> Two API constraints apply to an agent attached to a gateway, and this stage does not satisfy the second one yet.
->
-> - **PSC-I and Agent Gateway are mutually exclusive.** The API rejects `psc_interface_config` and `agent_gateway_config` together. Setting `var.agent_gateway_ids` therefore turns PSC-I off, and the agent reaches your VPC through the connectivity template of the gateway instead of through its own network attachment.
-> - **The agent must use `AGENT_IDENTITY`.** This stage deploys the agent with `identity_type = "SERVICE_ACCOUNT"`, using the `gf-ar-0` account created in [0-prereqs](../0-prereqs/README.md), so attaching a gateway currently fails with `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY' identity type`. Moving to agent identities means granting the agent roles to the identity rather than to the account, which is not yet wired here.
+> PSC-I and Agent Gateway are mutually exclusive. The API rejects `psc_interface_config` and `agent_gateway_config` together. Setting `var.agent_gateway_ids` therefore turns PSC-I off, and the agent reaches your VPC through the connectivity template of the gateway instead of through its own network attachment.
+
+## Agent identity
+
+The stage deploys the agent with an [agent identity](https://docs.cloud.google.com/gemini-enterprise-agent-platform/scale/runtime/agent-identity) (`identity_type = "AGENT_IDENTITY"`), which Agent Runtime creates together with the agent. The `agent_identity` output returns it as a `principal://` IAM principal.
+
+The platform grants the agents in the project a default set of roles, such as writing logs and traces and calling models. This stage grants the agent identity the one additional role it needs to use Firestore, `roles/datastore.user`. As the identity only exists once the agent is created, the grant is made in this stage, and the [0-prereqs](../0-prereqs/README.md) stage only lets the stage service account grant that role.
+
+> [!NOTE]
+> The role is granted right after the agent is created, and it can take a few minutes to propagate. Until then, queries after a fresh deploy may fail with `403 PERMISSION_DENIED` from Firestore, sometimes intermittently: wait a few minutes and retry.
+
+### Runtime-bound tokens and model location
+
+Agent Runtime gives agent identities runtime-bound (certificate-bound) tokens by default, and these tokens need mTLS. The multi-regional Vertex AI endpoints (`aiplatform.eu.rep.googleapis.com` and `aiplatform.us.rep.googleapis.com`) don't support mTLS yet (b/516639695, b/543491384). To keep model calls in a multi-region by default, the stage sets `model_location = "eu"` and turns runtime-bound tokens off (`enable_runtime_bound_token = false`).
+
+For deployments in the US, set the model location to `us`:
+
+```hcl
+agent_runtime_config = {
+  model_location = "us"
+}
+```
+
+To use runtime-bound tokens, call models through the global endpoint, which supports mTLS:
+
+```hcl
+agent_runtime_config = {
+  enable_runtime_bound_token = true
+  model_location             = "global"
+}
+```
+
+The sample agents need no code changes for either setup: their Firestore clients switch to `firestore.mtls.googleapis.com` when mTLS is active.
 
 ## Re-deploy or update the agent
 
@@ -86,22 +115,21 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [networking_config](variables.tf#L72) | The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links. | <code title="object&#40;&#123;&#10;  vpc &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
-| [number](variables.tf#L80) | The project number where to create the resources. | <code>string</code> | ✓ |  |
-| [prefix](variables.tf#L86) | The unique name prefix to be used for all global unique resources. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L92) | The project ID where to create the resources. | <code>string</code> | ✓ |  |
-| [proxy_config](variables.tf#L98) | The proxy configuration. | <code title="object&#40;&#123;&#10;  ip_address &#61; string&#10;  port       &#61; number&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
-| [region](variables.tf#L107) | The GCP region where to deploy the resources. | <code>string</code> | ✓ |  |
-| [service_account_emails](variables.tf#L114) | The service account emails. Each element is the email of the service account or the key of the map var.service_accounts. | <code>map&#40;string&#41;</code> | ✓ |  |
+| [networking_config](variables.tf#L74) | The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links. | <code title="object&#40;&#123;&#10;  vpc &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [number](variables.tf#L82) | The project number where to create the resources. | <code>string</code> | ✓ |  |
+| [prefix](variables.tf#L88) | The unique name prefix to be used for all global unique resources. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L94) | The project ID where to create the resources. | <code>string</code> | ✓ |  |
+| [proxy_config](variables.tf#L100) | The proxy configuration. | <code title="object&#40;&#123;&#10;  ip_address &#61; string&#10;  port       &#61; number&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [region](variables.tf#L109) | The GCP region where to deploy the resources. | <code>string</code> | ✓ |  |
+| [service_account_emails](variables.tf#L116) | The service account emails. | <code>map&#40;string&#41;</code> | ✓ |  |
 | [agent_gateway_ids](variables.tf#L15) | The ids of the Agent Gateways governing the traffic to (ingress) and from (egress) the agent. Deploy them with the ge-agent-platform factory. Setting either turns PSC-I off, as the API rejects the two together: the agent then reaches the VPC through the connectivity template of the gateway. | <code title="object&#40;&#123;&#10;  egress  &#61; optional&#40;string&#41;&#10;  ingress &#61; optional&#40;string&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [agent_runtime_config](variables.tf#L25) | The agent configuration. | <code title="object&#40;&#123;&#10;  agent_framework        &#61; optional&#40;string, &#34;google-adk&#34;&#41;&#10;  class_methods          &#61; optional&#40;string&#41;&#10;  enable_adk_telemetry   &#61; optional&#40;bool, true&#41;&#10;  enable_adk_msg_capture &#61; optional&#40;bool, true&#41;&#10;  enable_psc_i           &#61; optional&#40;bool, true&#41;&#10;  max_instances          &#61; optional&#40;number, 5&#41;&#10;  min_instances          &#61; optional&#40;number, 1&#41;&#10;  python_version         &#61; optional&#40;string, &#34;3.13&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [dns_peering_configs](variables.tf#L41) | DNS peering configurations for the Agent Runtime network. | <code title="map&#40;object&#40;&#123;&#10;  target_network_name &#61; optional&#40;string&#41;&#10;  target_project_id   &#61; optional&#40;string&#41;&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code title="&#123;&#10;  &#34;.&#34; &#61; &#123;&#125;&#10;&#125;">&#123;&#8230;&#125;</code> |
-| [enable_deletion_protection](variables.tf#L52) | Whether deletion protection should be enabled. | <code>bool</code> |  | <code>true</code> |
-| [name](variables.tf#L59) | The name of the agent. | <code>string</code> |  | <code>&#34;agent-0&#34;</code> |
-| [network_attachment_id](variables.tf#L66) | The network attachment ID. | <code>string</code> |  | <code>null</code> |
-| [service_accounts](variables-fast.tf#L18) | The service accounts created for this stage. | <code title="map&#40;object&#40;&#123;&#10;  email     &#61; string&#10;  iam_email &#61; string&#10;  id        &#61; string&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [source_config](variables.tf#L120) | The source file configurations. | <code title="object&#40;&#123;&#10;  app_path          &#61; optional&#40;string, &#34;.&#47;apps&#47;adk&#34;&#41;&#10;  entrypoint_module &#61; optional&#40;string, &#34;agent&#34;&#41;&#10;  entrypoint_object &#61; optional&#40;string, &#34;agent&#34;&#41;&#10;  requirements_path &#61; optional&#40;string, &#34;requirements.txt&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [vpc_self_links](variables-fast.tf#L30) | Shared VPC name => self link mappings. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [agent_runtime_config](variables.tf#L25) | The agent configuration. | <code title="object&#40;&#123;&#10;  agent_framework            &#61; optional&#40;string, &#34;google-adk&#34;&#41;&#10;  class_methods              &#61; optional&#40;string&#41;&#10;  enable_adk_telemetry       &#61; optional&#40;bool, true&#41;&#10;  enable_adk_msg_capture     &#61; optional&#40;bool, true&#41;&#10;  enable_psc_i               &#61; optional&#40;bool, true&#41;&#10;  enable_runtime_bound_token &#61; optional&#40;bool, false&#41;&#10;  max_instances              &#61; optional&#40;number, 5&#41;&#10;  min_instances              &#61; optional&#40;number, 1&#41;&#10;  model_location             &#61; optional&#40;string, &#34;eu&#34;&#41;&#10;  python_version             &#61; optional&#40;string, &#34;3.13&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [dns_peering_configs](variables.tf#L43) | DNS peering configurations for the Agent Runtime network. | <code title="map&#40;object&#40;&#123;&#10;  target_network_name &#61; optional&#40;string&#41;&#10;  target_project_id   &#61; optional&#40;string&#41;&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code title="&#123;&#10;  &#34;.&#34; &#61; &#123;&#125;&#10;&#125;">&#123;&#8230;&#125;</code> |
+| [enable_deletion_protection](variables.tf#L54) | Whether deletion protection should be enabled. | <code>bool</code> |  | <code>true</code> |
+| [name](variables.tf#L61) | The name of the agent. | <code>string</code> |  | <code>&#34;agent-0&#34;</code> |
+| [network_attachment_id](variables.tf#L68) | The network attachment ID. | <code>string</code> |  | <code>null</code> |
+| [source_config](variables.tf#L122) | The source file configurations. | <code title="object&#40;&#123;&#10;  app_path          &#61; optional&#40;string, &#34;.&#47;apps&#47;adk&#34;&#41;&#10;  entrypoint_module &#61; optional&#40;string, &#34;agent&#34;&#41;&#10;  entrypoint_object &#61; optional&#40;string, &#34;agent&#34;&#41;&#10;  requirements_path &#61; optional&#40;string, &#34;requirements.txt&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [vpc_self_links](variables-fast.tf#L18) | Shared VPC name => self link mappings. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
 
@@ -109,5 +137,5 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 |---|---|:---:|
 | [agent_id](outputs.tf#L15) | The Agent Runtime agent id. |  |
 | [agent_identity](outputs.tf#L20) | The IAM principal the agent calls other services with. Use it in the Agent Registry IAM bindings of the ge-agent-platform factory. |  |
-| [commands](outputs.tf#L27) | Run the following commands when the deployment finalize the setup, deploy and test your agent. |  |
+| [commands](outputs.tf#L25) | Run the following commands when the deployment finalize the setup, deploy and test your agent. |  |
 <!-- END TFDOC -->

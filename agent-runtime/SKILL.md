@@ -23,7 +23,8 @@ Deploys a **Vertex AI Agent Engine (Reasoning Engine)** runtime ([`agent-runtime
 | :--- | :--- |
 | **Projects (`0-prereqs`)** | Service: `gf-ar-0` ([`service-01.yaml`](./0-prereqs/data/projects/service-01.yaml)); Host: `gf-ar-hp-0` ([`host.yaml`](./0-prereqs/data/projects/host.yaml)) |
 | **Default Name (`var.name`)** | `agent-0` (used for both Reasoning Engine and `FIRESTORE_NATIVE` database) |
-| **Required SA Keys (`1-apps`)** | `service-01/iac-rw` (deployer), `service-01/gf-ar-0` (runtime SA: `aiplatform.user`, `datastore.user`, `modelarmor.user`) |
+| **Required SA Keys (`1-apps`)** | `service-01/iac-rw` (deployer, with a delegated `projectIamAdmin` limited to the agent roles) |
+| **Agent Identity (`1-apps`)** | `identity_type = "AGENT_IDENTITY"`; the module grants `datastore.user` to the identity; `agent_identity` output is the `principal://` value; runtime-bound tokens off by default (`enable_runtime_bound_token`), models on `model_location = "eu"` |
 | **Host Networking (`0-prereqs`)** | PSC-I `network_attachment` (`ACCEPT_MANUAL`, `ignore_changes = [producer_accept_lists]`), SWP `10.0.0.100:443`, host `aiplatform` SA `compute.networkAdmin`, `service-01/aiplatform` SA `dns.peer` |
 
 ## Core Patterns
@@ -66,8 +67,10 @@ terraform apply -replace="module.agent.google_vertex_ai_reasoning_engine.unmanag
 
 | Symptom / Error | Cause | Fix |
 | :--- | :--- | :--- |
-| Reasoning Engine rejects `GOOGLE_CLOUD_LOCATION` in `env` | `GOOGLE_CLOUD_LOCATION` is reserved by Vertex AI Agent Engine | Pass `REGION` via Terraform env vars and set `os.environ["GOOGLE_CLOUD_LOCATION"] = "eu" if REGION.startswith("europe") else "us"` inside [`agent.py`](./1-apps/apps/adk/agent.py) at import time and in `session_service_builder()` / `_init_adk()`. |
+| Reasoning Engine rejects `GOOGLE_CLOUD_LOCATION` in `env` | `GOOGLE_CLOUD_LOCATION` is reserved by Vertex AI Agent Engine | Set `agent_runtime_config.model_location` (passed as `MODEL_LOCATION`); [`agent.py`](./1-apps/apps/adk/agent.py) copies it into `os.environ["GOOGLE_CLOUD_LOCATION"]` at import time and in `session_service_builder()` / `_init_adk()`. |
 | Outbound HTTP tool calls time out under PSC-I | PSC-I instances have no direct internet access | Route external requests through `http://{config.PROXY_ADDRESS}:{config.PROXY_PORT}` (`10.0.0.100:443`) and allow the target host in `0-prereqs` `networking_config.proxy_config.policy_rules`. |
-| `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY'` | Vertex AI API rejects `agent_gateway_ids` when `identity_type = "SERVICE_ACCOUNT"` (and `agent_gateway_ids` disables `psc_interface_config`) | See [`1-apps/README.md`](./1-apps/README.md) before setting `agent_gateway_ids`. |
+| `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY'` | `agent_gateway_ids` set on an agent deployed with `identity_type = "SERVICE_ACCOUNT"` | Keep the stage default `identity_type = "AGENT_IDENTITY"` in [`1-apps/main.tf`](./1-apps/main.tf). |
+| Agent gets `403 PERMISSION_DENIED` on Firestore right after the first deploy | `roles/datastore.user` is granted to the agent identity after the Reasoning Engine is created and takes a few minutes to propagate (failures can be intermittent until then) | Wait a few minutes and retry. |
+| `401 UNAUTHENTICATED` from Vertex AI or Firestore with `enable_runtime_bound_token = true` | Runtime-bound tokens need mTLS, which the multi-regional `aiplatform.{eu,us}.rep.googleapis.com` endpoints don't support yet | Set `model_location = "global"` with runtime-bound tokens, or keep `enable_runtime_bound_token = false` for `eu` / `us`. |
 | External A2A client gets `404` on `/.well-known/agent-card.json` | The Agent Runtime API endpoint serves the card under `/a2a/v1/card` | Fetch the card from `https://$REGION-aiplatform.googleapis.com/v1beta1/$AGENT_ID/a2a/v1/card`. |
 | A2A request fails with `Authenticated caller principal is required` or `404` on `tasks/{id}` | `apps/adk-a2a` binds sessions and tasks to the verified `Authorization: Bearer` / IAP principal on `ServerCallContext` (ignoring `message.metadata.user_id`) | Send a valid Google OIDC/OAuth2 Bearer token (or authenticated `ServerCallContext.user`) and query tasks using the same caller identity that created them. |

@@ -16,12 +16,36 @@ import hashlib
 from typing import Optional
 import urllib.parse
 
+from google.auth.transport import mtls
 from google.cloud import firestore
 from a2a.server.tasks.task_store import TaskStore
 from a2a.server.context import ServerCallContext
 from a2a.types import Task
 
 from .auth import require_authenticated_user, resolve_authenticated_user
+
+
+def _new_firestore_client(project_id: str, database: Optional[str]):
+  """Returns a Firestore client that uses mTLS when a client cert is set.
+
+  firestore.AsyncClient opens its own one-way TLS channel to
+  firestore.googleapis.com, which rejects the runtime-bound tokens of an
+  agent identity. When mTLS is active, let the GAPIC client set up the
+  transport, so that it uses firestore.mtls.googleapis.com and the client
+  certificate.
+  """
+  client = firestore.AsyncClient(project=project_id, database=database)
+  if mtls.should_use_client_cert() and client._emulator_host is None:
+    from google.cloud.firestore_v1.services.firestore import (async_client as
+                                                              gapic_async_client
+                                                             )
+    client._firestore_api_internal = gapic_async_client.FirestoreAsyncClient(
+        credentials=client._credentials,
+        client_info=client._client_info,
+        client_options=client._client_options,
+    )
+  return client
+
 
 _OWNER_ID_FIELD = "_owner_id"
 
@@ -60,8 +84,7 @@ class FirestoreTaskStore(TaskStore):
     except RuntimeError:
       loop = None
     if self._db is None or self._loop != loop:
-      self._db = firestore.AsyncClient(project=self.project_id,
-                                       database=self.database)
+      self._db = _new_firestore_client(self.project_id, self.database)
       self._loop = loop
     return self._db
 
