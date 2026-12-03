@@ -594,7 +594,7 @@ variable "gemini_enterprise_apps" {
   }
 
   # Directions bound to the Agent Gateway are created in the gateway region,
-  # so an assistant in var.location cannot share them.
+  # so an assistant (which uses multi-regional templates) cannot share them.
   validation {
     condition = !var.agent_gateway_config.egress.model_armor_config.enable || alltrue(flatten([
       for a in var.gemini_enterprise_apps : [
@@ -607,7 +607,7 @@ variable "gemini_enterprise_apps" {
         ]), d)
       ] if try(a.assistant.model_armor.enable, false)
     ]))
-    error_message = "A Model Armor direction bound to the Agent Gateway cannot also be bound to an assistant: the gateway needs its templates in the gateway region, assistants need them in var.location."
+    error_message = "A Model Armor direction bound to the Agent Gateway cannot also be bound to an assistant: the gateway needs its templates in the gateway region, assistants need them in coalesce(var.model_armor_location, var.location)."
   }
 
   validation {
@@ -1028,6 +1028,29 @@ variable "model_armor_floor_setting" {
       ),
     ])
     error_message = "The floor_setting confidence_level must be 'LOW_AND_ABOVE', 'MEDIUM_AND_ABOVE', or 'HIGH'."
+  }
+}
+
+variable "model_armor_location" {
+  description = "Optional multi-regional location ('us' or 'eu') for Gemini Enterprise assistant Model Armor templates. Required when var.location is 'global' and assistant Model Armor is enabled."
+  type        = string
+  default     = null
+
+  validation {
+    condition = (
+      var.model_armor_location == null
+      || contains(["us", "eu"], var.model_armor_location)
+    )
+    error_message = "The model_armor_location must be 'us' or 'eu'."
+  }
+
+  validation {
+    condition = (
+      var.model_armor_location == null
+      || var.location == "global"
+      || var.model_armor_location == var.location
+    )
+    error_message = "When location is 'us' or 'eu', model_armor_location must either be null or match var.location."
   }
 }
 
