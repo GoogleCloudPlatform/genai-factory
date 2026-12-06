@@ -16,8 +16,10 @@
 
 locals {
   # The Agent Gateway only accepts Model Armor templates from its own region,
-  # while an assistant needs them in the app location. The directions the
-  # gateway binds therefore follow var.region, everything else var.location.
+  # while an assistant needs multi-regional templates in the app location (or
+  # var.model_armor_location when var.location is 'global', since Model Armor
+  # has no global endpoint). The directions the gateway binds therefore follow
+  # var.region, everything else coalesce(var.model_armor_location, var.location).
   modelarmor_assistant_directions = flatten([
     for app in values(var.gemini_enterprise_apps) : compact([
       app.assistant.model_armor.user_prompt_direction,
@@ -42,7 +44,7 @@ locals {
       location = (
         contains(local.modelarmor_gateway_directions, k)
         ? var.region
-        : var.location
+        : coalesce(var.model_armor_location, var.location)
       )
     })
     if contains(local.modelarmor_referenced_directions, k)
@@ -101,6 +103,13 @@ resource "google_model_armor_template" "default" {
 
     filter_version_selector {
       alias = "FILTER_VERSION_ALIAS_STABLE"
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = each.value.location != "global"
+      error_message = "Model Armor has no global endpoint. Set var.model_armor_location to 'us' or 'eu' when var.location is 'global' and assistant Model Armor is enabled."
     }
   }
 }
