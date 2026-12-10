@@ -25,10 +25,15 @@ variable "agent_gateway_ids" {
 variable "agent_runtime_config" {
   description = "The agent configuration."
   type = object({
-    agent_framework            = optional(string, "google-adk")
+    agent_framework = optional(string, "google-adk")
+    auth_config = optional(object({
+      allowed_oauth_client_ids = optional(list(string), [])
+      expected_iap_audience    = optional(string)
+      expected_oidc_audience   = optional(string)
+    }), {})
     class_methods              = optional(string)
+    enable_adk_msg_capture     = optional(bool, false)
     enable_adk_telemetry       = optional(bool, true)
-    enable_adk_msg_capture     = optional(bool, true)
     enable_psc_i               = optional(bool, true)
     enable_runtime_bound_token = optional(bool, false)
     max_instances              = optional(number, 5)

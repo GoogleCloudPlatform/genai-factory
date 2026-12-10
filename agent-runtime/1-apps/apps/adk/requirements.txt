@@ -13,7 +13,7 @@
 # limitations under the License.
 
 cloudpickle==3.0.0
-google-adk==1.39.1
+google-adk==2.16.0
 google-cloud-aiplatform[agent_engines]==1.165.1
 google-cloud-firestore
 google-genai>=2.34.0,<3

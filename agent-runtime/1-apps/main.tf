@@ -58,24 +58,35 @@ module "agent" {
       }),
       var.agent_runtime_config.class_methods
     )
-    environment_variables = {
-      ENABLE_PSC_I       = local.enable_psc_i && var.agent_runtime_config.enable_psc_i
-      FIRESTORE_DATABASE = var.name
-      MODEL_LOCATION     = var.agent_runtime_config.model_location
-      PROJECT_ID         = var.project_id
-      PROXY_ADDRESS      = var.proxy_config.ip_address
-      PROXY_PORT         = var.proxy_config.port
-      REGION             = var.region
-      # Agent identities get runtime-bound tokens by default, which need
-      # mTLS. The multi-regional Vertex AI endpoints (eu, us) do not support
-      # mTLS yet (b/516639695, b/543491384), so the stage turns them off by
-      # default. Set it to true with model_location = "global".
-      GOOGLE_API_ENABLE_RUNTIME_BOUND_TOKEN = tostring(var.agent_runtime_config.enable_runtime_bound_token)
-      # Enable ADK logging and tracing
-      # For other frameworks see https://docs.cloud.google.com/agent-builder/agent-engine/manage/tracing#adk
-      GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY         = tostring(var.agent_runtime_config.enable_adk_telemetry),
-      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = tostring(var.agent_runtime_config.enable_adk_msg_capture),
-    }
+    environment_variables = merge(
+      {
+        ENABLE_PSC_I       = local.enable_psc_i && var.agent_runtime_config.enable_psc_i
+        FIRESTORE_DATABASE = var.name
+        MODEL_LOCATION     = var.agent_runtime_config.model_location
+        PROJECT_ID         = var.project_id
+        PROXY_ADDRESS      = var.proxy_config.ip_address
+        PROXY_PORT         = var.proxy_config.port
+        REGION             = var.region
+        # Agent identities get runtime-bound tokens by default, which need
+        # mTLS. The multi-regional Vertex AI endpoints (eu, us) do not support
+        # mTLS yet (b/516639695, b/543491384), so the stage turns them off by
+        # default. Set it to true with model_location = "global".
+        GOOGLE_API_ENABLE_RUNTIME_BOUND_TOKEN = tostring(var.agent_runtime_config.enable_runtime_bound_token)
+        # Enable ADK logging and tracing
+        # For other frameworks see https://docs.cloud.google.com/agent-builder/agent-engine/manage/tracing#adk
+        GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY         = tostring(var.agent_runtime_config.enable_adk_telemetry),
+        OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = tostring(var.agent_runtime_config.enable_adk_msg_capture),
+      },
+      length(var.agent_runtime_config.auth_config.allowed_oauth_client_ids) > 0 ? {
+        ALLOWED_OAUTH_CLIENT_IDS = join(",", var.agent_runtime_config.auth_config.allowed_oauth_client_ids)
+      } : {},
+      var.agent_runtime_config.auth_config.expected_iap_audience != null ? {
+        EXPECTED_IAP_AUDIENCE = var.agent_runtime_config.auth_config.expected_iap_audience
+      } : {},
+      var.agent_runtime_config.auth_config.expected_oidc_audience != null ? {
+        EXPECTED_OIDC_AUDIENCE = var.agent_runtime_config.auth_config.expected_oidc_audience
+      } : {},
+    )
     identity_type = "AGENT_IDENTITY"
     max_instances = var.agent_runtime_config.max_instances
     min_instances = var.agent_runtime_config.min_instances
