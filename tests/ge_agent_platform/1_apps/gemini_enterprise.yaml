@@ -430,7 +430,7 @@ values:
           - alias: FILTER_VERSION_ALIAS_STABLE
             version:
         ignore_partial_invocation_failures: false
-        log_sanitize_operations: true
+        log_sanitize_operations: false
         log_template_operations: true
         modalities:
           - MODALITY_TEXT
@@ -481,7 +481,7 @@ values:
           - alias: FILTER_VERSION_ALIAS_STABLE
             version:
         ignore_partial_invocation_failures: false
-        log_sanitize_operations: true
+        log_sanitize_operations: false
         log_template_operations: true
         modalities:
           - MODALITY_TEXT
@@ -618,7 +618,7 @@ values:
     description:
     effective_labels:
       goog-terraform-provisioned: 'true'
-    fail_open: true
+    fail_open: false
     forward_attributes:
     forward_headers:
     labels:
