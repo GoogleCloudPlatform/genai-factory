@@ -15,6 +15,7 @@
 from collections.abc import Mapping
 import hashlib
 import logging
+import os
 import threading
 import time
 from typing import Any, Optional
@@ -136,15 +137,37 @@ def _extract_principal_from_claims(claims: Mapping[str, Any]) -> Optional[str]:
   return None
 
 
+def _get_expected_iap_audience() -> str:
+  return os.environ.get("EXPECTED_IAP_AUDIENCE", "").strip()
+
+
+def _get_expected_oidc_audience() -> str:
+  return os.environ.get("EXPECTED_OIDC_AUDIENCE", "").strip()
+
+
+def _get_allowed_oauth_client_ids() -> frozenset[str]:
+  return frozenset(
+      c.strip()
+      for c in os.environ.get("ALLOWED_OAUTH_CLIENT_IDS", "").split(",")
+      if c.strip())
+
+
 def _verify_iap_jwt(iap_jwt: str) -> Optional[str]:
   token = iap_jwt.strip()
   if not token:
     return None
-  cached = _get_cached_principal(f"iap:{token}")
+  expected_audience = _get_expected_iap_audience()
+  if not expected_audience:
+    logger.error("EXPECTED_IAP_AUDIENCE is not configured; "
+                 "rejecting IAP token.")
+    return None
+  cache_key = f"iap:{expected_audience}:{token}"
+  cached = _get_cached_principal(cache_key)
   if cached:
     return cached
   try:
     claims = id_token.verify_token(token, request=_auth_request,
+                                   audience=expected_audience,
                                    certs_url=_IAP_CERTS_URL,
                                    clock_skew_in_seconds=10)
   except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -152,7 +175,7 @@ def _verify_iap_jwt(iap_jwt: str) -> Optional[str]:
     return None
   principal = _extract_principal_from_claims(claims)
   if principal:
-    _store_cached_principal(f"iap:{token}", principal, claims.get("exp"))
+    _store_cached_principal(cache_key, principal, claims.get("exp"))
   return principal
 
 
@@ -160,15 +183,22 @@ def _verify_bearer_token(token: str) -> Optional[str]:
   raw = token.strip()
   if not raw:
     return None
-  cached = _get_cached_principal(f"bearer:{raw}")
-  if cached:
-    return cached
 
   # 1. Google-signed OIDC ID token (JWT), such as the Agent Engine P4SA OIDC
   # token or an end-user Google OIDC ID token.
   if raw.count(".") == 2:
+    expected_audience = _get_expected_oidc_audience()
+    if not expected_audience:
+      logger.error("EXPECTED_OIDC_AUDIENCE is not configured; "
+                   "rejecting OIDC token.")
+      return None
+    cache_key = f"oidc:{expected_audience}:{raw}"
+    cached = _get_cached_principal(cache_key)
+    if cached:
+      return cached
     try:
       claims = id_token.verify_oauth2_token(raw, request=_auth_request,
+                                            audience=expected_audience,
                                             clock_skew_in_seconds=10)
     except Exception as exc:  # pylint: disable=broad-exception-caught
       logger.warning("OIDC Bearer token verification failed: %s",
@@ -176,11 +206,20 @@ def _verify_bearer_token(token: str) -> Optional[str]:
       return None
     principal = _extract_principal_from_claims(claims)
     if principal:
-      _store_cached_principal(f"bearer:{raw}", principal, claims.get("exp"))
+      _store_cached_principal(cache_key, principal, claims.get("exp"))
     return principal
 
   # 2. Opaque Google OAuth 2.0 access token (e.g. passed via
   # X-Goog-Agent-User-Authorization on Agent Engine :invoke).
+  allowed_client_ids = _get_allowed_oauth_client_ids()
+  if not allowed_client_ids:
+    logger.error("ALLOWED_OAUTH_CLIENT_IDS is not configured; "
+                 "rejecting OAuth2 access token.")
+    return None
+  cache_key = f"oauth2:{','.join(sorted(allowed_client_ids))}:{raw}"
+  cached = _get_cached_principal(cache_key)
+  if cached:
+    return cached
   try:
     response = requests.post(_OAUTH2_TOKENINFO_URL, data={"access_token": raw},
                              timeout=5.0)
@@ -192,11 +231,16 @@ def _verify_bearer_token(token: str) -> Optional[str]:
                    type(exc).__name__)
     return None
 
+  token_aud = claims.get("aud") or claims.get("azp")
+  if not isinstance(token_aud, str) or token_aud not in allowed_client_ids:
+    logger.warning("OAuth2 token audience is not in ALLOWED_OAUTH_CLIENT_IDS.")
+    return None
+
   principal = _extract_principal_from_claims(claims)
   if principal:
     exp = claims.get("exp")
     exp_float = float(exp) if exp is not None else None
-    _store_cached_principal(f"bearer:{raw}", principal, exp_float)
+    _store_cached_principal(cache_key, principal, exp_float)
   return principal
 
 

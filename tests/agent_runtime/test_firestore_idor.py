@@ -915,17 +915,77 @@ def test_authenticated_call_context_builder_verifies_tokens(
     def __init__(self, headers: dict[str, str]):
       self.headers = _FakeHeaders(headers)
 
-  # 1. Valid OIDC JWT Bearer token -> AuthenticatedUser(sub)
-  with patch.object(auth_mod.id_token, "verify_oauth2_token", return_value={
-      "sub": "google-sub-alice",
-      "exp": 9999999999
-  }):
+  # 1. Fail closed when audience / client allowlist env vars are unset.
+  monkeypatch.delenv("EXPECTED_IAP_AUDIENCE", raising=False)
+  monkeypatch.delenv("EXPECTED_OIDC_AUDIENCE", raising=False)
+  monkeypatch.delenv("ALLOWED_OAUTH_CLIENT_IDS", raising=False)
+
+  with patch.object(auth_mod.id_token, "verify_token") as mock_verify_iap:
+    assert auth_mod.authenticate_headers(
+        {"X-Goog-IAP-JWT-Assertion": "header.payload.sig_iap"}) is None
+    mock_verify_iap.assert_not_called()
+
+  with patch.object(auth_mod.id_token,
+                    "verify_oauth2_token") as mock_verify_oidc:
+    assert auth_mod.authenticate_headers(
+        {"Authorization": "Bearer header.payload.sig_alice"}) is None
+    mock_verify_oidc.assert_not_called()
+
+  with patch.object(auth_mod.requests, "post") as mock_post_unconfigured:
+    assert auth_mod.authenticate_headers(
+        {"Authorization": "Bearer opaque_test_access_token"}) is None
+    mock_post_unconfigured.assert_not_called()
+
+  # 2. Valid OIDC JWT Bearer token with matching EXPECTED_OIDC_AUDIENCE -> AuthenticatedUser(sub)
+  monkeypatch.setenv("EXPECTED_OIDC_AUDIENCE", "https://a2a-sample.example.com")
+  with patch.object(
+      auth_mod.id_token, "verify_oauth2_token", return_value={
+          "sub": "google-sub-alice",
+          "aud": "https://a2a-sample.example.com",
+          "exp": 9999999999,
+      }) as mock_verify_oidc:
     req = _FakeRequest({"Authorization": "Bearer header.payload.sig_alice"})
     ctx = builder.build(req)  # type: ignore[arg-type]
     assert ctx.user.is_authenticated is True
     assert ctx.user.user_name == "google-sub-alice"
+    assert (mock_verify_oidc.call_args.kwargs["audience"] ==
+            "https://a2a-sample.example.com")
 
-  # 2. Forged/invalid JWT signature -> remains unauthenticated
+  # 3. Mismatched OIDC audience (e.g. gcloud CLI ID token) -> rejected
+  def _check_aud(token: str, *, request: Any, audience: str,
+                 clock_skew_in_seconds: int) -> dict[str, Any]:
+    del token, request, clock_skew_in_seconds
+    token_aud = "32555940559.apps.googleusercontent.com"
+    if audience != token_aud:
+      raise ValueError(
+          f"Token has wrong audience {token_aud}, expected {audience}")
+    return {"sub": "gcloud-user", "aud": token_aud, "exp": 9999999999}
+
+  with patch.object(auth_mod.id_token, "verify_oauth2_token",
+                    side_effect=_check_aud):
+    req_wrong_aud = _FakeRequest(
+        {"Authorization": "Bearer gcloud.cli.id_token"})
+    ctx_wrong_aud = builder.build(req_wrong_aud)  # type: ignore[arg-type]
+    assert ctx_wrong_aud.user.is_authenticated is False
+    with pytest.raises(PermissionError):
+      auth_mod.require_authenticated_user(ctx_wrong_aud)
+
+  # 4. Valid IAP JWT with matching EXPECTED_IAP_AUDIENCE -> AuthenticatedUser(sub)
+  monkeypatch.setenv("EXPECTED_IAP_AUDIENCE",
+                     "/projects/123456/global/backendServices/789")
+  with patch.object(
+      auth_mod.id_token, "verify_token", return_value={
+          "sub": "iap-sub-carol",
+          "aud": "/projects/123456/global/backendServices/789",
+          "exp": 9999999999,
+      }) as mock_verify_iap:
+    principal = auth_mod.authenticate_headers(
+        {"X-Goog-IAP-JWT-Assertion": "iap.jwt.token"})
+    assert principal == "iap-sub-carol"
+    assert (mock_verify_iap.call_args.kwargs["audience"] ==
+            "/projects/123456/global/backendServices/789")
+
+  # 5. Forged/invalid JWT signature -> remains unauthenticated
   with patch.object(auth_mod.id_token, "verify_oauth2_token",
                     side_effect=ValueError("Invalid signature")):
     req_bad = _FakeRequest({"Authorization": "Bearer forged.jwt.token"})
@@ -934,10 +994,27 @@ def test_authenticated_call_context_builder_verifies_tokens(
     with pytest.raises(PermissionError):
       auth_mod.require_authenticated_user(ctx_bad)
 
-  # 3. Opaque OAuth2 access token -> verified via POST body (never query string)
+  # 6. Opaque OAuth2 access token -> verified via POST body and client allowlist
+  monkeypatch.setenv("ALLOWED_OAUTH_CLIENT_IDS",
+                     "allowed-client-1.apps.googleusercontent.com")
+  mock_resp_wrong = MagicMock()
+  mock_resp_wrong.status_code = 200
+  mock_resp_wrong.json.return_value = {
+      "sub": "oauth-sub-eve",
+      "aud": "unrelated-client.apps.googleusercontent.com",
+      "exp": "9999999999",
+  }
+  with patch.object(auth_mod.requests, "post", return_value=mock_resp_wrong):
+    assert auth_mod.authenticate_headers(
+        {"Authorization": "Bearer opaque_wrong_client_token"}) is None
+
   mock_resp = MagicMock()
   mock_resp.status_code = 200
-  mock_resp.json.return_value = {"sub": "oauth-sub-bob", "exp": "9999999999"}
+  mock_resp.json.return_value = {
+      "sub": "oauth-sub-bob",
+      "azp": "allowed-client-1.apps.googleusercontent.com",
+      "exp": "9999999999",
+  }
   with patch.object(auth_mod.requests, "post",
                     return_value=mock_resp) as mock_post:
     principal = auth_mod.authenticate_headers(
@@ -948,7 +1025,7 @@ def test_authenticated_call_context_builder_verifies_tokens(
         "access_token": "opaque_test_access_token"
     }
 
-  # 4. Artifact key builder prevents delimiter collisions and slash injection.
+  # 7. Artifact key builder prevents delimiter collisions and slash injection.
   fake_art_db = FakeFirestoreClient()
   monkeypatch.setattr(art_mod.firestore, "AsyncClient",
                       lambda **kw: fake_art_db)
