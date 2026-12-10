@@ -58,10 +58,14 @@ async def sanitize_request(
   """Calls Model Armor API to inspect the prompt before calling the LLM."""
   del callback_context
   if not config.MODEL_ARMOR_TEMPLATE:
-    logger.warning(
-        "MODEL_ARMOR_TEMPLATE environment variable not set. Skipping prompt inspection."
-    )
-    return None
+    if getattr(config, "ALLOW_UNPROTECTED_MODEL_ARMOR", False):
+      logger.warning(
+          "MODEL_ARMOR_TEMPLATE environment variable not set and "
+          "ALLOW_UNPROTECTED_MODEL_ARMOR=true. Skipping prompt inspection.")
+      return None
+    logger.error(
+        "MODEL_ARMOR_TEMPLATE environment variable not set. Failing closed.")
+    return _blocked_llm_response()
 
   try:
     user_text = _extract_user_text(llm_request)
@@ -97,10 +101,14 @@ async def sanitize_response(
   """Calls Model Armor API to inspect the response from the LLM."""
   del callback_context
   if not config.MODEL_ARMOR_TEMPLATE:
-    logger.warning(
-        "MODEL_ARMOR_TEMPLATE environment variable not set. Skipping response inspection."
-    )
-    return None
+    if getattr(config, "ALLOW_UNPROTECTED_MODEL_ARMOR", False):
+      logger.warning(
+          "MODEL_ARMOR_TEMPLATE environment variable not set and "
+          "ALLOW_UNPROTECTED_MODEL_ARMOR=true. Skipping response inspection.")
+      return None
+    logger.error(
+        "MODEL_ARMOR_TEMPLATE environment variable not set. Failing closed.")
+    return _blocked_llm_response()
 
   try:
     llm_response_text = _extract_model_text(llm_response)

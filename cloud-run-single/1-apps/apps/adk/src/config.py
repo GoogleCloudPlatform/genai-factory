@@ -22,6 +22,8 @@ GOOGLE_CLOUD_LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "eu")
 MODEL_NAME = os.environ.get("MODEL_NAME", "gemini-4-argon")
 THINKING_LEVEL = os.environ.get("THINKING_LEVEL", "MEDIUM")
 MODEL_ARMOR_TEMPLATE = os.environ.get("MODEL_ARMOR_TEMPLATE", None)
+ALLOW_UNPROTECTED_MODEL_ARMOR = (os.environ.get(
+    "ALLOW_UNPROTECTED_MODEL_ARMOR", "false").strip().lower() == "true")
 
 INTERNAL_HOST = "0.0.0.0"
 INTERNAL_PORT = int(os.environ.get("PORT", 8080))
@@ -30,6 +32,11 @@ AGENT_DIR = os.environ.get(
     "AGENT_DIR",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "agents"))
 
-ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", ["*"])
-SERVE_WEB_INTERFACE = os.environ.get("SERVE_WEB_INTERFACE", False)
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+SERVE_WEB_INTERFACE = (os.environ.get("SERVE_WEB_INTERFACE",
+                                      "false").strip().lower() == "true")
 SESSION_DB_URL = os.environ.get("SESSION_DB_URL", "sqlite:///./sessions.db")

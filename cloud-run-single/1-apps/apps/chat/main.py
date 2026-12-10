@@ -64,8 +64,16 @@ MODEL_CONFIG = types.GenerateContentConfig(
 
 def _is_prompt_blocked_by_model_armor(text: str) -> bool:
   """Calls Model Armor API to inspect a user prompt if configured."""
-  if not config.MODEL_ARMOR_TEMPLATE or not text:
+  if not text:
     return False
+  if not config.MODEL_ARMOR_TEMPLATE:
+    if getattr(config, "ALLOW_UNPROTECTED_MODEL_ARMOR", False):
+      logger.warning(
+          "MODEL_ARMOR_TEMPLATE not set and ALLOW_UNPROTECTED_MODEL_ARMOR=true."
+          " Skipping prompt inspection.")
+      return False
+    logger.error("MODEL_ARMOR_TEMPLATE not set. Failing closed.")
+    return True
   sanitize_request = modelarmor_v1.SanitizeUserPromptRequest(
       name=config.MODEL_ARMOR_TEMPLATE,
       user_prompt_data=modelarmor_v1.DataItem(text=text),
@@ -77,8 +85,16 @@ def _is_prompt_blocked_by_model_armor(text: str) -> bool:
 
 def _is_response_blocked_by_model_armor(text: str) -> bool:
   """Calls Model Armor API to inspect a model response if configured."""
-  if not config.MODEL_ARMOR_TEMPLATE or not text:
+  if not text:
     return False
+  if not config.MODEL_ARMOR_TEMPLATE:
+    if getattr(config, "ALLOW_UNPROTECTED_MODEL_ARMOR", False):
+      logger.warning(
+          "MODEL_ARMOR_TEMPLATE not set and ALLOW_UNPROTECTED_MODEL_ARMOR=true."
+          " Skipping response inspection.")
+      return False
+    logger.error("MODEL_ARMOR_TEMPLATE not set. Failing closed.")
+    return True
   sanitize_request = modelarmor_v1.SanitizeModelResponseRequest(
       name=config.MODEL_ARMOR_TEMPLATE,
       model_response_data=modelarmor_v1.DataItem(text=text),
