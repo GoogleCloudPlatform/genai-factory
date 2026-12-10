@@ -251,3 +251,49 @@ def test_root_agent_wires_all_security_callbacks(
     assert built_agent.before_model_callback is model_armor.sanitize_request
     assert built_agent.after_model_callback is model_armor.sanitize_response
     assert built_agent.before_tool_callback is validate_sql_tool_call
+
+
+@pytest.mark.asyncio
+async def test_model_armor_missing_template_fails_closed_unless_opt_out(
+    monkeypatch: pytest.MonkeyPatch,) -> None:
+  monkeypatch.setattr(config, "MODEL_ARMOR_TEMPLATE", None)
+  monkeypatch.setattr(config, "ALLOW_UNPROTECTED_MODEL_ARMOR", False)
+
+  req = LlmRequest(contents=[
+      types.Content(role="user",
+                    parts=[types.Part.from_text(text="Count rows")])
+  ])
+  resp = LlmResponse(content=types.Content(
+      role="model", parts=[types.Part.from_text(text="42")]))
+
+  blocked_req = await model_armor.sanitize_request(MagicMock(), req)
+  blocked_resp = await model_armor.sanitize_response(MagicMock(), resp)
+  assert blocked_req is not None
+  assert "blocked by Model Armor" in blocked_req.content.parts[0].text
+  assert blocked_resp is not None
+  assert "blocked by Model Armor" in blocked_resp.content.parts[0].text
+
+  monkeypatch.setattr(config, "ALLOW_UNPROTECTED_MODEL_ARMOR", True)
+  assert (await model_armor.sanitize_request(MagicMock(), req)) is None
+  assert (await model_armor.sanitize_response(MagicMock(), resp)) is None
+
+
+def test_nl2sql_config_parses_serve_web_interface_and_allowed_origins(
+    monkeypatch: pytest.MonkeyPatch,) -> None:
+  import importlib
+
+  monkeypatch.delenv("SERVE_WEB_INTERFACE", raising=False)
+  monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+  importlib.reload(config)
+  assert config.SERVE_WEB_INTERFACE is False
+  assert config.ALLOWED_ORIGINS == []
+
+  monkeypatch.setenv("SERVE_WEB_INTERFACE", "false")
+  monkeypatch.setenv("ALLOWED_ORIGINS", "https://a.example, https://b.example")
+  importlib.reload(config)
+  assert config.SERVE_WEB_INTERFACE is False
+  assert config.ALLOWED_ORIGINS == ["https://a.example", "https://b.example"]
+
+  monkeypatch.setenv("SERVE_WEB_INTERFACE", "True")
+  importlib.reload(config)
+  assert config.SERVE_WEB_INTERFACE is True
