@@ -31,6 +31,11 @@ COPY . /app
 #RUN uv sync --locked
 RUN uv sync
 
+RUN adduser --disabled-password --gecos "" factory && \
+    chown -R factory:factory /app
+
+USER factory
+
 # Place executables in the environment at the front of the path
 ENV PATH="/app/.venv/bin:$PATH"
 

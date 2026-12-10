@@ -494,3 +494,64 @@ def test_clean_passthrough_and_fail_closed_on_client_error(
 
   _assert_blocked_response(target_name, blocked_req)
   _assert_blocked_response(target_name, blocked_resp)
+
+
+@pytest.mark.parametrize(
+    "target_name",
+    ["cloud-run-single-adk", "cloud-run-single-adk-a2a"],
+)
+def test_missing_model_armor_template_fails_closed_unless_opt_out(
+    target_name: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+  ma = _load_model_armor_module(target_name, monkeypatch)
+  from google.adk.models.llm_request import LlmRequest
+  from google.adk.models.llm_response import LlmResponse
+  from google.genai import types
+
+  req = LlmRequest(contents=[
+      types.Content(role="user", parts=[types.Part.from_text(text="hello")])
+  ])
+  resp = LlmResponse(content=types.Content(
+      role="model", parts=[types.Part.from_text(text="world")]))
+
+  monkeypatch.setattr(ma.config, "MODEL_ARMOR_TEMPLATE", None)
+  monkeypatch.setattr(ma.config, "ALLOW_UNPROTECTED_MODEL_ARMOR", False,
+                      raising=False)
+  _assert_blocked_response(target_name,
+                           asyncio.run(ma.sanitize_request(MagicMock(), req)))
+  _assert_blocked_response(target_name,
+                           asyncio.run(ma.sanitize_response(MagicMock(), resp)))
+
+  monkeypatch.setattr(ma.config, "ALLOW_UNPROTECTED_MODEL_ARMOR", True,
+                      raising=False)
+  assert asyncio.run(ma.sanitize_request(MagicMock(), req)) is None
+  assert asyncio.run(ma.sanitize_response(MagicMock(), resp)) is None
+
+
+def test_adk_config_parses_serve_web_interface_and_allowed_origins(
+    monkeypatch: pytest.MonkeyPatch,) -> None:
+  config_path = REPO_ROOT / "cloud-run-single/1-apps/apps/adk/src/config.py"
+
+  def _load_cfg() -> py_types.ModuleType:
+    spec = importlib.util.spec_from_file_location("_test_adk_cfg", config_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+  monkeypatch.delenv("SERVE_WEB_INTERFACE", raising=False)
+  monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+  cfg = _load_cfg()
+  assert cfg.SERVE_WEB_INTERFACE is False
+  assert cfg.ALLOWED_ORIGINS == []
+
+  monkeypatch.setenv("SERVE_WEB_INTERFACE", "false")
+  monkeypatch.setenv("ALLOWED_ORIGINS", "https://a.example, https://b.example")
+  cfg_false = _load_cfg()
+  assert cfg_false.SERVE_WEB_INTERFACE is False
+  assert cfg_false.ALLOWED_ORIGINS == ["https://a.example", "https://b.example"]
+
+  monkeypatch.setenv("SERVE_WEB_INTERFACE", "True")
+  cfg_true = _load_cfg()
+  assert cfg_true.SERVE_WEB_INTERFACE is True
