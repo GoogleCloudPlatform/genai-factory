@@ -13,14 +13,14 @@
 # limitations under the License.
 
 locals {
-  _env_vars = [
+  _env_vars = compact([
     "PROJECT_ID=${var.project_id}",
     "REGION=${var.region}",
     try(
       "MODEL_ARMOR_TEMPLATE=${google_model_armor_template.model_armor_template[0].name}",
       null
     )
-  ]
+  ])
   # Extract service account emails and ids from var.service_accounts, if any
   _service_account_emails = {
     for k, v in var.service_accounts : k => v.email
