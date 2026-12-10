@@ -89,7 +89,7 @@ variable "agent_gateway_config" {
   type = object({
     egress = optional(object({
       iap = optional(object({
-        fail_open = optional(bool, true)
+        fail_open = optional(bool, false)
         # Null enforces the IAM policies. Set to 'DRY_RUN' otherwise.
         iam_enforcement_mode = optional(string)
         timeout              = optional(string, "2s")
@@ -953,11 +953,12 @@ variable "location" {
 }
 
 variable "model_armor_floor_setting" {
-  description = "The Model Armor floor setting configuration for Vertex AI."
+  description = "The Model Armor floor setting configuration for Vertex AI and Google MCP servers."
   type = object({
-    enabled          = optional(bool, false)
-    enforcement_type = optional(string, "INSPECT_AND_BLOCK")
-    logging          = optional(bool, true)
+    enabled             = optional(bool, false)
+    enforcement_type    = optional(string, "INSPECT_AND_BLOCK")
+    integrated_services = optional(list(string), ["AI_PLATFORM", "GOOGLE_MCP_SERVER"])
+    logging             = optional(bool, false)
     malicious_uri = optional(object({
       enabled = optional(string, "ENABLED")
     }), {})
@@ -972,11 +973,26 @@ variable "model_armor_floor_setting" {
       SEXUALLY_EXPLICIT = optional(string, "HIGH")
     }), {})
     sdp = optional(object({
+      advanced_config = optional(object({
+        deidentify_template = optional(string)
+        inspect_template    = optional(string)
+      }))
       enabled = optional(string, "ENABLED")
     }), {})
   })
   nullable = false
   default  = {}
+
+  validation {
+    condition = (
+      length(var.model_armor_floor_setting.integrated_services) > 0
+      && alltrue([
+        for s in var.model_armor_floor_setting.integrated_services :
+        contains(["AI_PLATFORM", "GOOGLE_MCP_SERVER"], s)
+      ])
+    )
+    error_message = "The floor_setting integrated_services must be a non-empty list containing 'AI_PLATFORM' and/or 'GOOGLE_MCP_SERVER'."
+  }
 
   validation {
     condition = contains(
@@ -1070,7 +1086,7 @@ variable "model_armor_templates" {
     custom_prompt_safety_error_message       = optional(string, "This is a custom error message for prompt")
     enforcement_type                         = optional(string, "INSPECT_AND_BLOCK")
     ignore_partial_invocation_failures       = optional(bool, false)
-    logging                                  = optional(bool, true)
+    logging                                  = optional(bool, false)
     malicious_uri = optional(object({
       enabled = optional(string, "ENABLED")
     }), {})
@@ -1086,6 +1102,10 @@ variable "model_armor_templates" {
       SEXUALLY_EXPLICIT = optional(string, "LOW_AND_ABOVE")
     }), {})
     sdp = optional(object({
+      advanced_config = optional(object({
+        deidentify_template = optional(string)
+        inspect_template    = optional(string)
+      }))
       enabled = optional(string, "ENABLED")
     }), {})
   }))

@@ -70,8 +70,22 @@ resource "google_model_armor_template" "default" {
     }
 
     sdp_settings {
-      basic_config {
-        filter_enforcement = each.value.sdp.enabled
+      dynamic "basic_config" {
+        for_each = each.value.sdp.advanced_config == null ? [1] : []
+        content {
+          filter_enforcement = each.value.sdp.enabled
+        }
+      }
+      dynamic "advanced_config" {
+        for_each = (
+          each.value.sdp.advanced_config != null
+          ? [each.value.sdp.advanced_config]
+          : []
+        )
+        content {
+          deidentify_template = advanced_config.value.deidentify_template
+          inspect_template    = advanced_config.value.inspect_template
+        }
       }
     }
 
@@ -94,7 +108,7 @@ resource "google_model_armor_template" "default" {
     enforcement_type                         = each.value.enforcement_type
     ignore_partial_invocation_failures       = each.value.ignore_partial_invocation_failures
     log_sanitize_operations                  = each.value.logging
-    log_template_operations                  = each.value.logging
+    log_template_operations                  = true
     modalities                               = each.value.modalities
 
     multi_language_detection {
@@ -121,7 +135,7 @@ resource "google_model_armor_floorsetting" "floorsetting" {
   location                         = "global"
   parent                           = "projects/${var.project_id}"
   enable_floor_setting_enforcement = true
-  integrated_services              = ["AI_PLATFORM"]
+  integrated_services              = var.model_armor_floor_setting.integrated_services
 
   filter_config {
     rai_settings {
@@ -135,8 +149,24 @@ resource "google_model_armor_floorsetting" "floorsetting" {
     }
 
     sdp_settings {
-      basic_config {
-        filter_enforcement = var.model_armor_floor_setting.sdp.enabled
+      dynamic "basic_config" {
+        for_each = (
+          var.model_armor_floor_setting.sdp.advanced_config == null ? [1] : []
+        )
+        content {
+          filter_enforcement = var.model_armor_floor_setting.sdp.enabled
+        }
+      }
+      dynamic "advanced_config" {
+        for_each = (
+          var.model_armor_floor_setting.sdp.advanced_config != null
+          ? [var.model_armor_floor_setting.sdp.advanced_config]
+          : []
+        )
+        content {
+          deidentify_template = advanced_config.value.deidentify_template
+          inspect_template    = advanced_config.value.inspect_template
+        }
       }
     }
 
@@ -150,10 +180,33 @@ resource "google_model_armor_floorsetting" "floorsetting" {
     }
   }
 
-  ai_platform_floor_setting {
-    inspect_only         = var.model_armor_floor_setting.enforcement_type == "INSPECT_ONLY" ? true : null
-    inspect_and_block    = var.model_armor_floor_setting.enforcement_type == "INSPECT_AND_BLOCK" ? true : null
-    enable_cloud_logging = var.model_armor_floor_setting.logging
+  dynamic "ai_platform_floor_setting" {
+    for_each = (
+      contains(var.model_armor_floor_setting.integrated_services, "AI_PLATFORM")
+      ? [1]
+      : []
+    )
+    content {
+      inspect_only         = var.model_armor_floor_setting.enforcement_type == "INSPECT_ONLY" ? true : null
+      inspect_and_block    = var.model_armor_floor_setting.enforcement_type == "INSPECT_AND_BLOCK" ? true : null
+      enable_cloud_logging = var.model_armor_floor_setting.logging
+    }
+  }
+
+  dynamic "google_mcp_server_floor_setting" {
+    for_each = (
+      contains(
+        var.model_armor_floor_setting.integrated_services,
+        "GOOGLE_MCP_SERVER"
+      )
+      ? [1]
+      : []
+    )
+    content {
+      inspect_only         = var.model_armor_floor_setting.enforcement_type == "INSPECT_ONLY" ? true : null
+      inspect_and_block    = var.model_armor_floor_setting.enforcement_type == "INSPECT_AND_BLOCK" ? true : null
+      enable_cloud_logging = var.model_armor_floor_setting.logging
+    }
   }
 
   floor_setting_metadata {
