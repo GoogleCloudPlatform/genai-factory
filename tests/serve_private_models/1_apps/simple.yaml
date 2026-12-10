@@ -117,7 +117,7 @@ values:
     timeouts:
   google_model_armor_floorsetting.floorsetting[0]:
     ai_platform_floor_setting:
-      - enable_cloud_logging: true
+      - enable_cloud_logging: false
         inspect_and_block: true
         inspect_only:
     enable_floor_setting_enforcement: true
@@ -144,9 +144,13 @@ values:
     floor_setting_metadata:
       - multi_language_detection:
           - enable_multi_language_detection: true
-    google_mcp_server_floor_setting: []
+    google_mcp_server_floor_setting:
+      - enable_cloud_logging: false
+        inspect_and_block: true
+        inspect_only:
     integrated_services:
       - AI_PLATFORM
+      - GOOGLE_MCP_SERVER
     location: global
     parent: projects/your-project
     timeouts:
@@ -155,7 +159,8 @@ values:
     effective_labels:
       goog-terraform-provisioned: 'true'
     filter_config:
-      - malicious_uri_filter_settings:
+      - filter_rule_settings: []
+        malicious_uri_filter_settings:
           - filter_enforcement: ENABLED
         pi_and_jailbreak_filter_settings:
           - confidence_level: HIGH
@@ -186,9 +191,10 @@ values:
         custom_prompt_safety_error_message: This is a custom error message for prompt
         enforcement_type: INSPECT_AND_BLOCK
         filter_version_selector: []
-        ignore_partial_invocation_failures: true
-        log_sanitize_operations: true
+        ignore_partial_invocation_failures: false
+        log_sanitize_operations: false
         log_template_operations: true
+        modalities:
         multi_language_detection:
           - enable_multi_language_detection: true
     terraform_labels:
@@ -445,7 +451,6 @@ values:
               - network: projects/prefix-gf-mg-hp-0/global/networks/net-0
                 subnetwork: projects/prefix-gf-mg-hp-0/regions/europe-west4/subnetworks/sub-0
                 tags: []
-
         workload_identity_config: []
     terraform_labels:
       goog-terraform-provisioned: 'true'
@@ -504,6 +509,7 @@ values:
     tls_settings: []
   module.lb_ext_glb[0].google_compute_global_forwarding_rule.default[""]:
     allow_psc_global_access:
+    backend_service:
     deletion_policy: DELETE
     description: Terraform managed.
     external_managed_backend_bucket_migration_state:
@@ -572,6 +578,7 @@ values:
     timeouts:
   module.lb_ext_glb_redirect[0].google_compute_global_forwarding_rule.default[""]:
     allow_psc_global_access:
+    backend_service:
     deletion_policy: DELETE
     description: Terraform managed.
     external_managed_backend_bucket_migration_state:
