@@ -118,6 +118,16 @@ _get_quota_project() {
 	fi
 }
 
+_run_gcloud_with_quota() {
+	local quota_project
+	quota_project="$(_get_quota_project)"
+	if [ -n "$quota_project" ]; then
+		CLOUDSDK_BILLING_QUOTA_PROJECT="$quota_project" gcloud "$@"
+	else
+		gcloud "$@"
+	fi
+}
+
 _is_placeholder_project() {
 	local pid="$1"
 	[ -z "$pid" ] || [ "$pid" = "your-project-id" ] || [[ "$pid" == your-*-project-id ]] || [[ "$pid" == PROJECT_ID_* ]]
@@ -319,7 +329,7 @@ cmd_check_prereqs() {
 		for idx in "${!TARGET_ENTRIES[@]}"; do
 			_load_target_entry "${TARGET_ENTRIES[$idx]}"
 			printf "  IAM (${PROJECT_ID}) ... "
-			roles=$(gcloud projects get-iam-policy "$PROJECT_ID" \
+			roles=$(_run_gcloud_with_quota projects get-iam-policy "$PROJECT_ID" \
 				--flatten="bindings[].members" \
 				--format="value(bindings.role)" \
 				--filter="bindings.members:$account" 2>/dev/null || echo "")
@@ -361,7 +371,7 @@ cmd_get_project_number() {
 		seen_pids="${seen_pids}${PROJECT_ID}"$'\n'
 
 		echo "  Project ID:     ${PROJECT_ID}"
-		if number=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null) && [ -n "$number" ]; then
+		if number=$(_run_gcloud_with_quota projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null) && [ -n "$number" ]; then
 			echo "  Project Number: ${number}"
 			echo "    \"project_number\": \"${number}\""
 		else
