@@ -5,7 +5,7 @@ This stage is part of the `Gemini Enterprise Agent Platform` factory.
 It performs the following tasks:
 
 - Sets up GCP projects (a host project and a service project).
-- Activates the required APIs (including Discovery Engine, Agent Registry, Model Armor, and Secret Manager).
+- Activates the required APIs (including Discovery Engine, Agent Registry, Model Armor, Secret Manager, Certificate Manager, Cloud DNS, and Certificate Authority Service).
 - Creates project-level custom roles:
   - `psc_manager`: allows managing Private Service Connect network attachments.
   - `discoveryengineUserBusinessAiCodeOnly`: allows granting Gemini Enterprise users access to Antigravity (`businessaicode.*`).
@@ -15,7 +15,8 @@ It performs the following tasks:
   - Model Armor inspection permissions for the Service Extensions, Network Services, and Vertex AI service agents.
   - `roles/secretmanager.secretAccessor` and `roles/secretmanager.viewer` for the Discovery Engine service agent to read Custom MCP OAuth 2.0 credentials.
   - `roles/iam.accessPolicyAdmin` and delegated `roles/resourcemanager.projectIamAdmin` for `iac-rw` to manage IAM v3 Unified Access Policies, policy bindings, and restricted project-level grants (`roles/discoveryengine.agentspaceRestrictedUser` and `discoveryengineUserBusinessAiCodeOnly`).
-- Creates the required networking stack by default (this can be disabled). The stack includes a host project, a Shared VPC, subnets, a proxy-only subnet, and Cloud DNS response policies for Private Google Access.
+  - Load balancer, Cloud Armor, Certificate Manager, Private CA, and Cloud DNS permissions for `iac-rw` (plus `roles/privateca.certificateRequester` for the Certificate Manager service agent) to deploy optional custom domain load balancers in `1-apps`.
+- Creates the required networking stack by default (this can be disabled). The stack includes a host project, a Shared VPC, subnets, a proxy-only subnet, Cloud DNS response policies for Private Google Access, and an optional Cloud NAT gateway for managed proxy load balancers (`networking_config.enable_managed_proxy_nat`, required when using the internal custom domain ALB in `1-apps`).
 
 This stage leverages the Cloud Foundation Fabric [project-factory module](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric/tree/master/modules/project-factory).
 
@@ -76,17 +77,22 @@ networking_config = {
 ```
 
 This is useful if your networking stack (Shared VPC, subnets) is created and managed outside the factory.
+
+When `networking_config.create = false` and you plan to enable the internal custom domain load balancer in [1-apps](../1-apps/README.md):
+
+- Grant `service-01/iac-rw` `roles/dns.admin` (or a custom role with `dns.networks.bindPrivateDNSZone`) on the existing host project if `lbs_configs.internal.create_dns_zone = true`.
+- Provision a Cloud NAT gateway with `endpoint_types = ["ENDPOINT_TYPE_MANAGED_PROXY_LB"]` on the existing Shared VPC in the target region (`networking_config.enable_managed_proxy_nat` can only be used when `networking_config.create = true`).
 <!-- BEGIN TFDOC -->
 ## Variables
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [prefix](variables.tf#L47) | The name prefix to use for resources with a globally unique name. | <code>string</code> | ✓ |  |
-| [project_config](variables.tf#L53) | The project configuration. | <code title="object&#40;&#123;&#10;  billing_account_id &#61; optional&#40;string&#41;&#10;  parent             &#61; optional&#40;string&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [prefix](variables.tf#L56) | The name prefix to use for resources with a globally unique name. | <code>string</code> | ✓ |  |
+| [project_config](variables.tf#L62) | The project configuration. | <code title="object&#40;&#123;&#10;  billing_account_id &#61; optional&#40;string&#41;&#10;  parent             &#61; optional&#40;string&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [enable_deletion_protection](variables.tf#L15) | Whether deletion protection should be enabled. | <code>bool</code> |  | <code>true</code> |
 | [enable_iac_sa_impersonation](variables.tf#L22) | Whether the user running this module should be granted serviceAccountTokenCreator on the automation service account. | <code>bool</code> |  | <code>true</code> |
-| [networking_config](variables.tf#L28) | The networking configuration. | <code title="object&#40;&#123;&#10;  create          &#61; optional&#40;bool, true&#41;&#10;  host_project_id &#61; optional&#40;string, &#34;prj-host-0&#34;&#41;&#10;  subnet &#61; optional&#40;object&#40;&#123;&#10;    ip_cidr_range &#61; optional&#40;string, &#34;10.0.0.0&#47;24&#34;&#41;&#10;    name          &#61; optional&#40;string, &#34;sub-0&#34;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;  subnet_proxy_only &#61; optional&#40;object&#40;&#123;&#10;    ip_cidr_range &#61; optional&#40;string, &#34;10.20.0.0&#47;24&#34;&#41;&#10;    name          &#61; optional&#40;string, &#34;proxy-only-sub-0&#34;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;  vpc_name &#61; optional&#40;string, &#34;net-0&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [region](variables.tf#L69) | The region where to create the buckets. | <code>string</code> |  | <code>&#34;europe-west1&#34;</code> |
+| [networking_config](variables.tf#L28) | The networking configuration. | <code title="object&#40;&#123;&#10;  create                   &#61; optional&#40;bool, true&#41;&#10;  enable_managed_proxy_nat &#61; optional&#40;bool, false&#41;&#10;  host_project_id          &#61; optional&#40;string, &#34;prj-host-0&#34;&#41;&#10;  subnet &#61; optional&#40;object&#40;&#123;&#10;    ip_cidr_range &#61; optional&#40;string, &#34;10.0.0.0&#47;24&#34;&#41;&#10;    name          &#61; optional&#40;string, &#34;sub-0&#34;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;  subnet_proxy_only &#61; optional&#40;object&#40;&#123;&#10;    ip_cidr_range &#61; optional&#40;string, &#34;10.20.0.0&#47;24&#34;&#41;&#10;    name          &#61; optional&#40;string, &#34;proxy-only-sub-0&#34;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;  vpc_name &#61; optional&#40;string, &#34;net-0&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [region](variables.tf#L78) | The region where to create the buckets. | <code>string</code> |  | <code>&#34;europe-west1&#34;</code> |
 
 ## Outputs
 

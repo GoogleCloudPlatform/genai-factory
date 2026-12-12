@@ -97,8 +97,7 @@ values:
     template_id: agent-gateway-to-external
     template_metadata:
       - custom_llm_response_safety_error_code: 401
-        custom_llm_response_safety_error_message: This is a custom error message for
-          LLM response
+        custom_llm_response_safety_error_message: This is a custom error message for LLM response
         custom_prompt_safety_error_code: 400
         custom_prompt_safety_error_message: This is a custom error message for prompt
         data_residency_compliant: true
@@ -147,8 +146,7 @@ values:
     template_id: external-to-agent-gateway
     template_metadata:
       - custom_llm_response_safety_error_code: 401
-        custom_llm_response_safety_error_message: This is a custom error message for
-          LLM response
+        custom_llm_response_safety_error_message: This is a custom error message for LLM response
         custom_prompt_safety_error_code: 400
         custom_prompt_safety_error_message: This is a custom error message for prompt
         data_residency_compliant: true
@@ -334,6 +332,9 @@ outputs:
     global: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/global
     regional: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west1
     us: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/us
+  custom_domain_urls:
+    external: {}
+    internal: {}
   gemini_enterprise_acl_config_id:
   gemini_enterprise_antigravity_principals: []
   gemini_enterprise_app_iam_principals: []
@@ -344,5 +345,8 @@ outputs:
   gemini_enterprise_data_store_names: {}
   gemini_enterprise_user_store_id:
   gemini_enterprise_widget_config_names: {}
+  ip_addresses:
+    external:
+    internal:
   model_armor_template_names: __missing__
   policy_binding_ids: {}

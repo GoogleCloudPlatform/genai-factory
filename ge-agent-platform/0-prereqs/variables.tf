@@ -28,8 +28,9 @@ variable "enable_iac_sa_impersonation" {
 variable "networking_config" {
   description = "The networking configuration."
   type = object({
-    create          = optional(bool, true)
-    host_project_id = optional(string, "prj-host-0")
+    create                   = optional(bool, true)
+    enable_managed_proxy_nat = optional(bool, false)
+    host_project_id          = optional(string, "prj-host-0")
     subnet = optional(object({
       ip_cidr_range = optional(string, "10.0.0.0/24")
       name          = optional(string, "sub-0")
@@ -42,6 +43,14 @@ variable "networking_config" {
   })
   nullable = false
   default  = {}
+
+  validation {
+    condition = (
+      !var.networking_config.enable_managed_proxy_nat ||
+      var.networking_config.create
+    )
+    error_message = "networking_config.enable_managed_proxy_nat requires networking_config.create to be true; configure Managed Proxy Cloud NAT in your existing host project otherwise."
+  }
 }
 
 variable "prefix" {

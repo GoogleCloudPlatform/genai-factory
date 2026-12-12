@@ -30,8 +30,9 @@ iam_by_principals:
     - roles/compute.networkUser
     # Agent Gateway: allows backend validation of network resources
     - roles/compute.networkViewer
-    # Agent Gateway: allows validation of DNS resources
-    - roles/dns.reader
+    # Agent Gateway & internal custom domain: validate and bind private DNS
+    # zones in the shared VPC
+    - roles/dns.admin
     # Agent Gateway: allows the connectivity template to validate the target
     # VPC, its subnets and the network attachment on create and update
     - roles/networkconnectivity.consumerNetworkAdmin

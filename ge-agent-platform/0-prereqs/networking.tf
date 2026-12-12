@@ -40,3 +40,20 @@ module "dns_policy_googleapis" {
   }
   networks = { vpc = module.vpc[0].id }
 }
+
+# Optional Cloud NAT for regional managed proxy load balancers (required when
+# using the internal custom domain ALB with a regional Internet NEG)
+module "nat_managed_proxy" {
+  count = (
+    var.networking_config.create &&
+    var.networking_config.enable_managed_proxy_nat
+    ? 1 : 0
+  )
+  source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-cloudnat?ref=v60.0.0"
+  project_id     = module.projects.projects["host"].project_id
+  region         = var.region
+  name           = "${var.networking_config.vpc_name}-proxy-nat"
+  endpoint_types = ["ENDPOINT_TYPE_MANAGED_PROXY_LB"]
+  router_name    = "${var.networking_config.vpc_name}-proxy-nat"
+  router_network = module.vpc[0].id
+}

@@ -107,18 +107,42 @@ values:
       - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
     project: your-prefix-gf-geap-0
     role: roles/agentregistry.admin
+  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/certificatemanager.owner"]
+  : condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
+    project: your-prefix-gf-geap-0
+    role: roles/certificatemanager.owner
+  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.loadBalancerAdmin"]
+  : condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
+    project: your-prefix-gf-geap-0
+    role: roles/compute.loadBalancerAdmin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.networkAdmin"]:
     condition: []
     members:
       - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
     project: your-prefix-gf-geap-0
     role: roles/compute.networkAdmin
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.securityAdmin"]:
+    condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
+    project: your-prefix-gf-geap-0
+    role: roles/compute.securityAdmin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/discoveryengine.admin"]:
     condition: []
     members:
       - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
     project: your-prefix-gf-geap-0
     role: roles/discoveryengine.admin
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/dns.admin"]:
+    condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
+    project: your-prefix-gf-geap-0
+    role: roles/dns.admin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/iam.accessPolicyAdmin"]:
     condition: []
     members:
@@ -163,12 +187,22 @@ values:
       - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
     project: your-prefix-gf-geap-0
     role: roles/networkservices.admin
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/privateca.admin"]:
+    condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
+    project: your-prefix-gf-geap-0
+    role: roles/privateca.admin
+  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/privateca.certificateRequester"]
+  : condition: []
+    project: your-prefix-gf-geap-0
+    role: roles/privateca.certificateRequester
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/secretmanager.secretAccessor"]
   : condition: []
     project: your-prefix-gf-geap-0
     role: roles/secretmanager.secretAccessor
-  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/secretmanager.viewer"]
-  : condition: []
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/secretmanager.viewer"]:
+    condition: []
     project: your-prefix-gf-geap-0
     role: roles/secretmanager.viewer
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/serviceusage.serviceUsageConsumer"]
@@ -184,8 +218,7 @@ values:
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.bindings["iac_rw_project_iam_delegated"]:
     condition:
       - description: Automation service account delegated grants.
-        expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/discoveryengine.agentspaceRestrictedUser',
-          'projects/your-prefix-gf-geap-0/roles/discoveryengineUserBusinessAiCodeOnly'])
+        expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/discoveryengine.agentspaceRestrictedUser', 'projects/your-prefix-gf-geap-0/roles/discoveryengineUserBusinessAiCodeOnly'])
         title: iac_rw_delegated_grants
     members:
       - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
@@ -211,8 +244,7 @@ values:
     timeouts:
   ? module.projects.module.projects["service-01"].google_project_iam_custom_role.roles["discoveryengineUserBusinessAiCodeOnly"]
   : deletion_policy: DELETE
-    description: Used to grant Gemini Enterprise users access to Antigravity while
-      maintaining access to single applications (GE user role granted at app level).
+    description: Used to grant Gemini Enterprise users access to Antigravity while maintaining access to single applications (GE user role granted at app level).
     permissions:
       - businessaicode.locations.fetchQuotaStatus
       - businessaicode.locations.generateContent
@@ -225,8 +257,7 @@ values:
     title: Discovery Engine User Business AI Code Only
   module.projects.module.projects["service-01"].google_project_iam_custom_role.roles["psc_manager"]:
     deletion_policy: DELETE
-    description: Allows identities to manage network attachments and accept PSC-I
-      connections.
+    description: Allows identities to manage network attachments and accept PSC-I connections.
     permissions:
       - compute.networkAttachments.create
       - compute.networkAttachments.delete
@@ -265,6 +296,10 @@ values:
     condition: []
     project: your-prefix-gf-geap-0
     role: roles/aiplatform.notebookServiceAgent
+  module.projects.module.projects["service-01"].google_project_iam_member.service_agents["certificatemanager"]:
+    condition: []
+    project: your-prefix-gf-geap-0
+    role: roles/certificatemanager.serviceAgent
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["compute-system"]:
     condition: []
     project: your-prefix-gf-geap-0
@@ -273,6 +308,10 @@ values:
     condition: []
     project: your-prefix-gf-geap-0
     role: roles/discoveryengine.serviceAgent
+  module.projects.module.projects["service-01"].google_project_iam_member.service_agents["dns"]:
+    condition: []
+    project: your-prefix-gf-geap-0
+    role: roles/dns.serviceAgent
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["modelarmor"]:
     condition: []
     project: your-prefix-gf-geap-0
@@ -365,6 +404,13 @@ values:
     project: your-prefix-gf-geap-0
     service: apptopology.googleapis.com
     timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["certificatemanager.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-geap-0
+    service: certificatemanager.googleapis.com
+    timeouts:
   ? module.projects.module.projects["service-01"].google_project_service.project_services["cloudresourcemanager.googleapis.com"]
   : deletion_policy: DELETE
     disable_dependent_services: false
@@ -385,6 +431,13 @@ values:
     disable_on_destroy: false
     project: your-prefix-gf-geap-0
     service: discoveryengine.googleapis.com
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["dns.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-geap-0
+    service: dns.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["iam.googleapis.com"]:
     deletion_policy: DELETE
@@ -435,6 +488,13 @@ values:
     project: your-prefix-gf-geap-0
     service: observability.googleapis.com
     timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["privateca.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-geap-0
+    service: privateca.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["secretmanager.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
@@ -460,9 +520,17 @@ values:
     project: your-prefix-gf-geap-0
     service: aiplatform.googleapis.com
     timeouts:
+  module.projects.module.projects["service-01"].google_project_service_identity.default["certificatemanager.googleapis.com"]:
+    project: your-prefix-gf-geap-0
+    service: certificatemanager.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["discoveryengine.googleapis.com"]:
     project: your-prefix-gf-geap-0
     service: discoveryengine.googleapis.com
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service_identity.default["dns.googleapis.com"]:
+    project: your-prefix-gf-geap-0
+    service: dns.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["iap.googleapis.com"]:
     project: your-prefix-gf-geap-0
@@ -483,6 +551,10 @@ values:
   module.projects.module.projects["service-01"].google_project_service_identity.default["observability.googleapis.com"]:
     project: your-prefix-gf-geap-0
     service: observability.googleapis.com
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service_identity.default["privateca.googleapis.com"]:
+    project: your-prefix-gf-geap-0
+    service: privateca.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["secretmanager.googleapis.com"]:
     project: your-prefix-gf-geap-0
@@ -511,11 +583,11 @@ values:
 counts:
   google_org_policy_policy: 2
   google_project: 1
-  google_project_iam_binding: 17
+  google_project_iam_binding: 23
   google_project_iam_custom_role: 2
-  google_project_iam_member: 25
-  google_project_service: 17
-  google_project_service_identity: 8
+  google_project_iam_member: 27
+  google_project_service: 20
+  google_project_service_identity: 11
   google_service_account: 1
   google_service_account_iam_member: 1
   google_storage_bucket: 1
@@ -523,7 +595,7 @@ counts:
   google_storage_project_service_account: 1
   local_file: 2
   modules: 5
-  resources: 81
+  resources: 95
   terraform_data: 2
 
 outputs:

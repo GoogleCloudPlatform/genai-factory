@@ -40,11 +40,12 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri
   - [`1-apps/agent-registry.tf`](./1-apps/agent-registry.tf)
   - [`1-apps/agent-gateway.tf`](./1-apps/agent-gateway.tf)
   - [`1-apps/agent-gateway-model-armor.tf`](./1-apps/agent-gateway-model-armor.tf)
+  - [`1-apps/lb-ext.tf`](./1-apps/lb-ext.tf), [`1-apps/lb-int.tf`](./1-apps/lb-int.tf) & [`1-apps/lb-int-cert.tf`](./1-apps/lb-int-cert.tf)
   - [`1-apps/outputs.tf`](./1-apps/outputs.tf)
   - [`1-apps/ge-license/`](./1-apps/ge-license/README.md) (`gemini-license-sync.sh`, `gemini-helpers.sh`, `Dockerfile`, `entrypoint.sh`, `config.json.example`)
 - **Tests** ([`tests/ge_agent_platform/`](../tests/ge_agent_platform)):
-  - `0_prereqs`: `simple`, `no_host_prj`
-  - `1_apps`: `simple`, `gemini_enterprise`, `iam`, `model_armor`
+  - `0_prereqs`: `simple`, `no_host_prj`, `managed_proxy_nat`
+  - `1_apps`: `simple`, `gemini_enterprise`, `gemini_enterprise_global`, `iam`, `model_armor`, `custom_domains`, `custom_domains_existing_ip_fast`
 
 ## Testing & Inventory Regeneration
 
@@ -53,14 +54,14 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri
 uv run pytest tests/ge_agent_platform
 
 # Regenerate 0-prereqs inventories
-for t in simple no_host_prj; do
+for t in simple no_host_prj managed_proxy_nat; do
   uv run tools/plan_summary.py ge-agent-platform/0-prereqs \
     tests/ge_agent_platform/0_prereqs/${t}.tfvars \
     > tests/ge_agent_platform/0_prereqs/${t}.yaml
 done
 
 # Regenerate 1-apps inventories
-for t in simple gemini_enterprise iam model_armor; do
+for t in simple gemini_enterprise gemini_enterprise_global iam model_armor custom_domains custom_domains_existing_ip_fast; do
   uv run tools/plan_summary.py ge-agent-platform/1-apps \
     tests/ge_agent_platform/1_apps/${t}.tfvars \
     > tests/ge_agent_platform/1_apps/${t}.yaml
@@ -146,3 +147,20 @@ uv run yamlfix tests/ge_agent_platform
   - Target **bash 3.2+** (macOS) and Cloud Shell — never use associative arrays (`declare -A`). Keep per-project state in temp TSV files (`CURRENT_LICENSES_FILE`, `DESIRED_FILE` under `RUN_TMP_DIR`) diffed with `comm`/`awk` under `LC_ALL=C`, and cache group membership lookups across projects in `GROUP_CACHE_DIR`.
   - Runs under `set -euo pipefail`: never inspect `$?` after a bare `var=$(...)` assignment — branch on the command directly.
   - Always support `--dry-run`, preserve reconcile cross-checks protecting users moving between editions, and avoid abbreviated local variable names flagged by `codespell` (use full words such as `answer`).
+
+### 8. Optional Custom Domains & Private DNS (`1-apps/lb-*.tf`)
+
+- **Default Zero-Resource Footprint:** Both `lbs_configs.external.enable` and `lbs_configs.internal.enable` default to `false` so existing deployments remain unaffected.
+- **Managed Proxy Cloud NAT (`0-prereqs/networking.tf`):** Regional Internal ALBs (`INTERNAL_MANAGED`) fronting a Regional Internet NEG (`INTERNET_FQDN_PORT`) require a Cloud NAT gateway with `endpoint_types = ["ENDPOINT_TYPE_MANAGED_PROXY_LB"]` in the Shared VPC region. Enabled via `networking_config.enable_managed_proxy_nat = true` in `0-prereqs` (validated to require `networking_config.create = true`, with explicit `router_name` to avoid a doubled `-nat-nat` suffix).
+- **Stage 0 -> Stage 1 Deletion Protection:** `0-prereqs/templates/terraform.auto.tfvars.tpl` emits `enable_deletion_protection` so Stage 0 teardown settings propagate to Stage 1's Private CA (`module.cas`).
+- **URL Routing, WIF & Cloud Armor Rules:**
+  - `routes[*].match_type` defaults to `"full"` (`full_path_match`) to avoid prefix-rewrite corruption on `"/"` or sibling prefixes; `routes[*].action` supports `"rewrite"` (Cloud Identity / custom origins) and `"redirect"` (Workforce Identity Federation `THIRD_PARTY` sign-in redirects to `auth.cloud.google`).
+  - `lb_external_routes` and `lb_internal_routes` assign omitted priorities by exact-first then longest-prefix-first skipping explicit priorities, and emit `route_rules` in strictly ascending priority order (required by the Cloud Load Balancing URL Maps API).
+  - Cloud Armor `allowed_ip_ranges` is validated (valid CIDRs or standalone `["*"]`) and chunked with `chunklist(..., 10)` across rules at priority `100 + idx` (GCP enforces max 10 CIDRs per `SRC_IPS_V1` rule).
+- **Fabric `v60.0.0` Module Gotchas:**
+  - Pass `local.vpc` and `local.subnetwork` directly into `lb-int.tf` modules (without Fabric `context`) so bare FAST keys in `var.vpc_self_links` / `var.subnet_self_links` resolve consistently with `main.tf` and `agent-gateway.tf`.
+  - Keep `depends_on = [module.cas]` on `module.certificate_manager` because `module.cas[0].ca_pool_id` does not depend on the root CA resource.
+  - `modules/net-address` outputs `global_addresses` and `internal_addresses` keyed by the resource `name` (`"${var.name}-ext-glb-01"` / `"${var.name}-ilb-01"`), not the input map key. Always use short-circuit conditionals rather than `try(coalesce(...))` so explicit `ip_address` inputs do not evaluate the zero-count address module.
+  - `modules/dns` appends `zone_config.domain` when a recordset name has no trailing dot. Use `"A "` (empty name) to create the zone apex record (`gemini.internal.`).
+  - `modules/certificate-authority-service` at `v60.0.0` expects `create_pool.enterprise_tier` (not `tier`), `key_spec = { algorithm = "..." }` (not `key_spec_algorithm`), and snake_case `key_usage` keys (`cert_sign`, `crl_sign`).
+- **Stage 0 APIs & Roles:** Requires `certificatemanager.googleapis.com`, `dns.googleapis.com`, and `privateca.googleapis.com`, `roles/certificatemanager.owner`, `roles/compute.loadBalancerAdmin`, `roles/compute.securityAdmin`, `roles/dns.admin`, and `roles/privateca.admin` on `service-01/iac-rw`, `roles/privateca.certificateRequester` on `$iam_principals:service_agents/_self_/certificatemanager`, and `roles/dns.admin` on `host.yaml` for binding service-project private DNS zones to the Shared VPC.

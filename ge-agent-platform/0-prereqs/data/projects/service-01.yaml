@@ -28,6 +28,10 @@ services:
   # Agent Gateway and networking
   - cloudresourcemanager.googleapis.com
   - compute.googleapis.com
+  # Custom domain load balancers and private DNS
+  - certificatemanager.googleapis.com
+  - dns.googleapis.com
+  - privateca.googleapis.com
   # To create the custom role for PSC network attachment updates
   - iam.googleapis.com
   - iamcredentials.googleapis.com
@@ -100,6 +104,12 @@ iam_by_principals:
     - roles/compute.networkAdmin
     - roles/networksecurity.admin
     - roles/networkservices.admin
+    # Custom domain load balancers, Cloud Armor, certificates, and private DNS
+    - roles/certificatemanager.owner
+    - roles/compute.loadBalancerAdmin
+    - roles/compute.securityAdmin
+    - roles/dns.admin
+    - roles/privateca.admin
     # Agent Gateway & Registry: IAM v3 Access Policies authorizing agent egress via IAP
     - roles/iam.accessPolicyAdmin
     - roles/iap.admin
@@ -123,6 +133,9 @@ iam_by_principals:
   $iam_principals:service_agents/_self_/discoveryengine:
     - roles/secretmanager.secretAccessor
     - roles/secretmanager.viewer
+  # Internal custom domain load balancer: request certificates from Private CA
+  $iam_principals:service_agents/_self_/certificatemanager:
+    - roles/privateca.certificateRequester
 
 # Delegated grant: iac-rw can set project IAM, but the condition limits it to
 # granting the Antigravity custom role and the Agentspace Restricted User role.
