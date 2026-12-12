@@ -12,6 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+variable "custom_domains_config" {
+  description = "Optional prerequisites for Gemini Enterprise custom domain load balancers (APIs, IAM roles, and optional Managed Proxy Cloud NAT)."
+  type = object({
+    enable                   = optional(bool, false)
+    enable_managed_proxy_nat = optional(bool, false)
+  })
+  nullable = false
+  default  = {}
+
+  validation {
+    condition = (
+      !var.custom_domains_config.enable_managed_proxy_nat ||
+      (
+        var.custom_domains_config.enable &&
+        var.networking_config.create
+      )
+    )
+    error_message = "custom_domains_config.enable_managed_proxy_nat requires both custom_domains_config.enable and networking_config.create to be true; configure Managed Proxy Cloud NAT in your existing host project otherwise."
+  }
+}
+
 variable "enable_deletion_protection" {
   description = "Whether deletion protection should be enabled."
   type        = bool

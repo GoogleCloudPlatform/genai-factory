@@ -311,6 +311,15 @@ variable "agent_registry_services" {
   }
 }
 
+# Only used when internal custom domain load balancer is enabled.
+# CA pools cannot be recreated in the same project with the same name.
+variable "ca_pool_name_suffix" {
+  description = "The name suffix of the CA pool used for internal load balancer certificates (if any)."
+  type        = string
+  nullable    = false
+  default     = "ca-pool-0"
+}
+
 variable "enable_deletion_protection" {
   description = "Whether deletion protection is enabled."
   type        = bool
@@ -937,6 +946,157 @@ variable "gemini_enterprise_user_store_config" {
       )
     )
     error_message = "enable_expired_license_auto_update and enable_license_auto_register require default_license_config to be set."
+  }
+}
+
+variable "lbs_configs" {
+  description = "The external and internal HTTPS load balancer configurations for Gemini Enterprise custom domains."
+  type = object({
+    external = optional(object({
+      # Defaults to ["0.0.0.0/0"] when omitted; pass [] to deny all traffic.
+      allowed_ip_ranges = optional(list(string), ["0.0.0.0/0"])
+      domain            = optional(string, "example.com")
+      enable            = optional(bool, false)
+      # The optional load balancer IP address.
+      # If not specified, the module will create one.
+      ip_address = optional(string)
+      routes = optional(map(object({
+        action                 = optional(string, "rewrite")
+        match_type             = optional(string, "full")
+        path_prefix            = string
+        priority               = optional(number)
+        redirect_host          = optional(string)
+        redirect_response_code = optional(string, "FOUND")
+        strip_query            = optional(bool, false)
+        target_path            = string
+      })), {})
+      target_fqdn = optional(string, "vertexaisearch.cloud.google.com")
+      # Backend service always uses HTTPS to reach target_fqdn on target_port.
+      target_port = optional(number, 443)
+    }), {})
+    internal = optional(object({
+      # Defaults to ["0.0.0.0/0"] when omitted; pass [] to deny all traffic.
+      allowed_ip_ranges = optional(list(string), ["0.0.0.0/0"])
+      create_dns_zone   = optional(bool, true)
+      domain            = optional(string, "example.com")
+      enable            = optional(bool, false)
+      # Optional LB IP address (must use SHARED_LOADBALANCER_VIP).
+      # If not specified, the module will create one.
+      ip_address = optional(string)
+      routes = optional(map(object({
+        action                 = optional(string, "rewrite")
+        match_type             = optional(string, "full")
+        path_prefix            = string
+        priority               = optional(number)
+        redirect_host          = optional(string)
+        redirect_response_code = optional(string, "FOUND")
+        strip_query            = optional(bool, false)
+        target_path            = string
+      })), {})
+      target_fqdn = optional(string, "vertexaisearch.cloud.google.com")
+      # Backend service always uses HTTPS to reach target_fqdn on target_port.
+      target_port = optional(number, 443)
+    }), {})
+  })
+  nullable = false
+  default = {
+    external = {}
+    internal = {}
+  }
+
+  validation {
+    condition = alltrue([
+      for lb in [var.lbs_configs.external, var.lbs_configs.internal] : (
+        !lb.enable || (
+          can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$", lb.domain))
+          && can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$", lb.target_fqdn))
+          && lb.target_port >= 1 && lb.target_port <= 65535
+          && floor(lb.target_port) == lb.target_port
+        )
+      )
+    ])
+    error_message = "When a load balancer is enabled, domain and target_fqdn must be valid hostnames without leading or trailing dots, and target_port must be an integer between 1 and 65535."
+  }
+
+  validation {
+    condition = (
+      !var.lbs_configs.external.enable ||
+      length(var.lbs_configs.external.domain) <= 63
+    )
+    error_message = "When the external load balancer is enabled, domain must be at most 63 characters (Google-managed SSL certificate CN limit)."
+  }
+
+  validation {
+    condition = alltrue([
+      for lb in [var.lbs_configs.external, var.lbs_configs.internal] : (
+        lb.allowed_ip_ranges == null
+        ? true
+        : (
+          length(lb.allowed_ip_ranges) == 1 && lb.allowed_ip_ranges[0] == "*"
+          ? true
+          : alltrue([
+            for r in lb.allowed_ip_ranges :
+            r != "*" && can(cidrsubnet(r, 0, 0))
+          ])
+        )
+      )
+    ])
+    error_message = "Each allowed_ip_ranges entry must be a valid IPv4/IPv6 CIDR block, or a single-element list ['*'] (cannot combine '*' with other ranges)."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for lb in [var.lbs_configs.external, var.lbs_configs.internal] : [
+        for r in values(lb.routes) : (
+          contains(["rewrite", "redirect"], r.action)
+          && contains(["full", "prefix"], r.match_type)
+          && startswith(r.path_prefix, "/")
+          && startswith(r.target_path, "/")
+          && (
+            r.priority == null
+            ? true
+            : r.priority >= 1 && r.priority <= 2147483647 && floor(r.priority) == r.priority
+          )
+          && (
+            r.redirect_host == null
+            ? true
+            : can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$", r.redirect_host))
+          )
+          && contains([
+            "MOVED_PERMANENTLY_DEFAULT",
+            "FOUND",
+            "SEE_OTHER",
+            "TEMPORARY_REDIRECT",
+            "PERMANENT_REDIRECT",
+          ], r.redirect_response_code)
+        )
+      ]
+    ]))
+    error_message = "Each route must use action ('rewrite' or 'redirect'), match_type ('full' or 'prefix'), '/'-prefixed path_prefix and target_path, optional priority in 1..2147483647, valid redirect_host, and valid redirect_response_code."
+  }
+
+  validation {
+    condition = alltrue([
+      for lb in [var.lbs_configs.external, var.lbs_configs.internal] : (
+        length(distinct([
+          for r in values(lb.routes) : r.priority if r.priority != null
+          ])) == length([
+          for r in values(lb.routes) : r.priority if r.priority != null
+        ])
+      )
+    ])
+    error_message = "Explicit custom domain route priorities must be unique per load balancer."
+  }
+
+  validation {
+    condition = alltrue([
+      for lb in [var.lbs_configs.external, var.lbs_configs.internal] : (
+        length(distinct([
+          for r in values(lb.routes) : "${r.match_type}:${r.path_prefix}"
+        ])) == length(lb.routes)
+      )
+    ])
+    error_message = "Custom domain routes must not contain duplicate (match_type, path_prefix) entries on the same load balancer."
   }
 }
 
