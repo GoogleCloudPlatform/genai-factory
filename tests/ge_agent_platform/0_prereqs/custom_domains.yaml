@@ -14,6 +14,69 @@
 # limitations under the License.
 
 values:
+  google_project_iam_member.custom_domains_cert_manager_agent["roles/certificatemanager.serviceAgent"]:
+    condition: []
+    project: test-gf-geap-0
+    role: roles/certificatemanager.serviceAgent
+  google_project_iam_member.custom_domains_cert_manager_agent["roles/privateca.certificateRequester"]:
+    condition: []
+    project: test-gf-geap-0
+    role: roles/privateca.certificateRequester
+  google_project_iam_member.custom_domains_host_dns_admin[0]:
+    condition: []
+    member: serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-hp-0
+    role: roles/dns.admin
+  google_project_iam_member.custom_domains_iac_rw["roles/certificatemanager.owner"]:
+    condition: []
+    member: serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-0
+    role: roles/certificatemanager.owner
+  google_project_iam_member.custom_domains_iac_rw["roles/compute.loadBalancerAdmin"]:
+    condition: []
+    member: serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-0
+    role: roles/compute.loadBalancerAdmin
+  google_project_iam_member.custom_domains_iac_rw["roles/compute.securityAdmin"]:
+    condition: []
+    member: serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-0
+    role: roles/compute.securityAdmin
+  google_project_iam_member.custom_domains_iac_rw["roles/dns.admin"]:
+    condition: []
+    member: serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-0
+    role: roles/dns.admin
+  google_project_iam_member.custom_domains_iac_rw["roles/privateca.admin"]:
+    condition: []
+    member: serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-0
+    role: roles/privateca.admin
+  google_project_service.custom_domains["certificatemanager.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: test-gf-geap-0
+    service: certificatemanager.googleapis.com
+    timeouts:
+  google_project_service.custom_domains["dns.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: test-gf-geap-0
+    service: dns.googleapis.com
+    timeouts:
+  google_project_service.custom_domains["privateca.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: test-gf-geap-0
+    service: privateca.googleapis.com
+    timeouts:
+  google_project_service_identity.custom_domains_cert_manager[0]:
+    project: test-gf-geap-0
+    service: certificatemanager.googleapis.com
+    timeouts:
   google_service_account_iam_member.me_sa_token_creator[0]:
     condition: []
     role: roles/iam.serviceAccountTokenCreator
@@ -727,16 +790,16 @@ values:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-hp-0
     role: roles/compute.networkViewer
-  module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/dns.admin"]:
-    condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-hp-0
-    role: roles/dns.admin
   module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/dns.peer"]:
     condition: []
     project: test-gf-geap-hp-0
     role: roles/dns.peer
+  module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/dns.reader"]:
+    condition: []
+    members:
+      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
+    project: test-gf-geap-hp-0
+    role: roles/dns.reader
   ? module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/networkconnectivity.consumerNetworkAdmin"]
   : condition: []
     members:
@@ -789,42 +852,18 @@ values:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-0
     role: roles/agentregistry.admin
-  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/certificatemanager.owner"]
-  : condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-0
-    role: roles/certificatemanager.owner
-  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.loadBalancerAdmin"]
-  : condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-0
-    role: roles/compute.loadBalancerAdmin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.networkAdmin"]:
     condition: []
     members:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-0
     role: roles/compute.networkAdmin
-  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.securityAdmin"]:
-    condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-0
-    role: roles/compute.securityAdmin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/discoveryengine.admin"]:
     condition: []
     members:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-0
     role: roles/discoveryengine.admin
-  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/dns.admin"]:
-    condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-0
-    role: roles/dns.admin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/iam.accessPolicyAdmin"]:
     condition: []
     members:
@@ -869,16 +908,6 @@ values:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-0
     role: roles/networkservices.admin
-  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/privateca.admin"]:
-    condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-0
-    role: roles/privateca.admin
-  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/privateca.certificateRequester"]
-  : condition: []
-    project: test-gf-geap-0
-    role: roles/privateca.certificateRequester
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/secretmanager.secretAccessor"]
   : condition: []
     project: test-gf-geap-0
@@ -1019,10 +1048,6 @@ values:
     condition: []
     project: test-gf-geap-0
     role: roles/aiplatform.notebookServiceAgent
-  module.projects.module.projects["service-01"].google_project_iam_member.service_agents["certificatemanager"]:
-    condition: []
-    project: test-gf-geap-0
-    role: roles/certificatemanager.serviceAgent
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["compute-system"]:
     condition: []
     project: test-gf-geap-0
@@ -1031,10 +1056,6 @@ values:
     condition: []
     project: test-gf-geap-0
     role: roles/discoveryengine.serviceAgent
-  module.projects.module.projects["service-01"].google_project_iam_member.service_agents["dns"]:
-    condition: []
-    project: test-gf-geap-0
-    role: roles/dns.serviceAgent
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["modelarmor"]:
     condition: []
     project: test-gf-geap-0
@@ -1127,13 +1148,6 @@ values:
     project: test-gf-geap-0
     service: apptopology.googleapis.com
     timeouts:
-  module.projects.module.projects["service-01"].google_project_service.project_services["certificatemanager.googleapis.com"]:
-    deletion_policy: DELETE
-    disable_dependent_services: false
-    disable_on_destroy: false
-    project: test-gf-geap-0
-    service: certificatemanager.googleapis.com
-    timeouts:
   ? module.projects.module.projects["service-01"].google_project_service.project_services["cloudresourcemanager.googleapis.com"]
   : deletion_policy: DELETE
     disable_dependent_services: false
@@ -1154,13 +1168,6 @@ values:
     disable_on_destroy: false
     project: test-gf-geap-0
     service: discoveryengine.googleapis.com
-    timeouts:
-  module.projects.module.projects["service-01"].google_project_service.project_services["dns.googleapis.com"]:
-    deletion_policy: DELETE
-    disable_dependent_services: false
-    disable_on_destroy: false
-    project: test-gf-geap-0
-    service: dns.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["iam.googleapis.com"]:
     deletion_policy: DELETE
@@ -1211,13 +1218,6 @@ values:
     project: test-gf-geap-0
     service: observability.googleapis.com
     timeouts:
-  module.projects.module.projects["service-01"].google_project_service.project_services["privateca.googleapis.com"]:
-    deletion_policy: DELETE
-    disable_dependent_services: false
-    disable_on_destroy: false
-    project: test-gf-geap-0
-    service: privateca.googleapis.com
-    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["secretmanager.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
@@ -1243,17 +1243,9 @@ values:
     project: test-gf-geap-0
     service: aiplatform.googleapis.com
     timeouts:
-  module.projects.module.projects["service-01"].google_project_service_identity.default["certificatemanager.googleapis.com"]:
-    project: test-gf-geap-0
-    service: certificatemanager.googleapis.com
-    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["discoveryengine.googleapis.com"]:
     project: test-gf-geap-0
     service: discoveryengine.googleapis.com
-    timeouts:
-  module.projects.module.projects["service-01"].google_project_service_identity.default["dns.googleapis.com"]:
-    project: test-gf-geap-0
-    service: dns.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["iap.googleapis.com"]:
     project: test-gf-geap-0
@@ -1274,10 +1266,6 @@ values:
   module.projects.module.projects["service-01"].google_project_service_identity.default["observability.googleapis.com"]:
     project: test-gf-geap-0
     service: observability.googleapis.com
-    timeouts:
-  module.projects.module.projects["service-01"].google_project_service_identity.default["privateca.googleapis.com"]:
-    project: test-gf-geap-0
-    service: privateca.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["secretmanager.googleapis.com"]:
     project: test-gf-geap-0
@@ -1419,11 +1407,11 @@ counts:
   google_dns_response_policy_rule: 39
   google_org_policy_policy: 2
   google_project: 2
-  google_project_iam_binding: 29
+  google_project_iam_binding: 23
   google_project_iam_custom_role: 2
-  google_project_iam_member: 29
+  google_project_iam_member: 35
   google_project_service: 22
-  google_project_service_identity: 12
+  google_project_service_identity: 10
   google_service_account: 1
   google_service_account_iam_member: 1
   google_storage_bucket: 1
@@ -1431,7 +1419,7 @@ counts:
   google_storage_project_service_account: 1
   local_file: 2
   modules: 10
-  resources: 157
+  resources: 155
   terraform_data: 2
 
 outputs:

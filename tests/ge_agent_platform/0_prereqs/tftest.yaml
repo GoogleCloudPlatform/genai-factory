@@ -18,4 +18,4 @@ module: ge-agent-platform/0-prereqs
 tests:
   simple:
   no_host_prj:
-  managed_proxy_nat:
+  custom_domains:

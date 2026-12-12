@@ -12,6 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+variable "custom_domains_config" {
+  description = "Optional prerequisites for Gemini Enterprise custom domain load balancers (APIs, IAM roles, and optional Managed Proxy Cloud NAT)."
+  type = object({
+    enable                   = optional(bool, false)
+    enable_managed_proxy_nat = optional(bool, false)
+  })
+  nullable = false
+  default  = {}
+
+  validation {
+    condition = (
+      !var.custom_domains_config.enable_managed_proxy_nat ||
+      (
+        var.custom_domains_config.enable &&
+        var.networking_config.create
+      )
+    )
+    error_message = "custom_domains_config.enable_managed_proxy_nat requires both custom_domains_config.enable and networking_config.create to be true; configure Managed Proxy Cloud NAT in your existing host project otherwise."
+  }
+}
+
 variable "enable_deletion_protection" {
   description = "Whether deletion protection should be enabled."
   type        = bool
@@ -28,9 +49,8 @@ variable "enable_iac_sa_impersonation" {
 variable "networking_config" {
   description = "The networking configuration."
   type = object({
-    create                   = optional(bool, true)
-    enable_managed_proxy_nat = optional(bool, false)
-    host_project_id          = optional(string, "prj-host-0")
+    create          = optional(bool, true)
+    host_project_id = optional(string, "prj-host-0")
     subnet = optional(object({
       ip_cidr_range = optional(string, "10.0.0.0/24")
       name          = optional(string, "sub-0")
@@ -43,14 +63,6 @@ variable "networking_config" {
   })
   nullable = false
   default  = {}
-
-  validation {
-    condition = (
-      !var.networking_config.enable_managed_proxy_nat ||
-      var.networking_config.create
-    )
-    error_message = "networking_config.enable_managed_proxy_nat requires networking_config.create to be true; configure Managed Proxy Cloud NAT in your existing host project otherwise."
-  }
 }
 
 variable "prefix" {

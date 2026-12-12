@@ -12,11 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+custom_domains_config = {
+  enable                   = true
+  enable_managed_proxy_nat = true
+}
 prefix = "test"
 project_config = {
   billing_account_id = "012345-678901-ABCDEF"
   parent             = "folders/1234567890"
-}
-networking_config = {
-  enable_managed_proxy_nat = true
 }

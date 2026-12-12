@@ -32,6 +32,7 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri
   - [`0-prereqs/data/projects/service-01.yaml`](./0-prereqs/data/projects/service-01.yaml)
   - [`0-prereqs/data/projects/host.yaml`](./0-prereqs/data/projects/host.yaml)
   - [`0-prereqs/networking.tf`](./0-prereqs/networking.tf)
+  - [`0-prereqs/custom-domains.tf`](./0-prereqs/custom-domains.tf)
 - **Stage 1 (`1-apps`)**:
   - [`1-apps/variables.tf`](./1-apps/variables.tf) & [`1-apps/variables-fast.tf`](./1-apps/variables-fast.tf)
   - [`1-apps/gemini-enterprise.tf`](./1-apps/gemini-enterprise.tf)
@@ -44,7 +45,7 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri
   - [`1-apps/outputs.tf`](./1-apps/outputs.tf)
   - [`1-apps/ge-license/`](./1-apps/ge-license/README.md) (`gemini-license-sync.sh`, `gemini-helpers.sh`, `Dockerfile`, `entrypoint.sh`, `config.json.example`)
 - **Tests** ([`tests/ge_agent_platform/`](../tests/ge_agent_platform)):
-  - `0_prereqs`: `simple`, `no_host_prj`, `managed_proxy_nat`
+  - `0_prereqs`: `simple`, `no_host_prj`, `custom_domains`
   - `1_apps`: `simple`, `gemini_enterprise`, `gemini_enterprise_global`, `iam`, `model_armor`, `custom_domains`, `custom_domains_existing_ip_fast`
 
 ## Testing & Inventory Regeneration
@@ -54,7 +55,7 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri
 uv run pytest tests/ge_agent_platform
 
 # Regenerate 0-prereqs inventories
-for t in simple no_host_prj managed_proxy_nat; do
+for t in simple no_host_prj custom_domains; do
   uv run tools/plan_summary.py ge-agent-platform/0-prereqs \
     tests/ge_agent_platform/0_prereqs/${t}.tfvars \
     > tests/ge_agent_platform/0_prereqs/${t}.yaml
@@ -150,8 +151,8 @@ uv run yamlfix tests/ge_agent_platform
 
 ### 8. Optional Custom Domains & Private DNS (`1-apps/lb-*.tf`)
 
-- **Default Zero-Resource Footprint:** Both `lbs_configs.external.enable` and `lbs_configs.internal.enable` default to `false` so existing deployments remain unaffected.
-- **Managed Proxy Cloud NAT (`0-prereqs/networking.tf`):** Regional Internal ALBs (`INTERNAL_MANAGED`) fronting a Regional Internet NEG (`INTERNET_FQDN_PORT`) require a Cloud NAT gateway with `endpoint_types = ["ENDPOINT_TYPE_MANAGED_PROXY_LB"]` in the Shared VPC region. Enabled via `networking_config.enable_managed_proxy_nat = true` in `0-prereqs` (validated to require `networking_config.create = true`, with explicit `router_name` to avoid a doubled `-nat-nat` suffix).
+- **Default Zero-Resource Footprint (Both Stages):** Stage 0 (`custom_domains_config.enable = false`, `enable_managed_proxy_nat = false` in `0-prereqs/custom-domains.tf`) and Stage 1 (`lbs_configs.external.enable = false`, `lbs_configs.internal.enable = false`) both default to `false` so existing deployments create zero additional resources.
+- **Managed Proxy Cloud NAT (`0-prereqs/custom-domains.tf`):** Regional Internal ALBs (`INTERNAL_MANAGED`) fronting a Regional Internet NEG (`INTERNET_FQDN_PORT`) require a Cloud NAT gateway with `endpoint_types = ["ENDPOINT_TYPE_MANAGED_PROXY_LB"]` in the Shared VPC region. Enabled via `custom_domains_config = { enable = true, enable_managed_proxy_nat = true }` in `0-prereqs` (validated to require both `custom_domains_config.enable` and `networking_config.create`, with explicit `router_name` to avoid a doubled `-nat-nat` suffix).
 - **Stage 0 -> Stage 1 Deletion Protection:** `0-prereqs/templates/terraform.auto.tfvars.tpl` emits `enable_deletion_protection` so Stage 0 teardown settings propagate to Stage 1's Private CA (`module.cas`).
 - **URL Routing, WIF & Cloud Armor Rules:**
   - `routes[*].match_type` defaults to `"full"` (`full_path_match`) to avoid prefix-rewrite corruption on `"/"` or sibling prefixes; `routes[*].action` supports `"rewrite"` (Cloud Identity / custom origins) and `"redirect"` (Workforce Identity Federation `THIRD_PARTY` sign-in redirects to `auth.cloud.google`).
@@ -163,4 +164,4 @@ uv run yamlfix tests/ge_agent_platform
   - `modules/net-address` outputs `global_addresses` and `internal_addresses` keyed by the resource `name` (`"${var.name}-ext-glb-01"` / `"${var.name}-ilb-01"`), not the input map key. Always use short-circuit conditionals rather than `try(coalesce(...))` so explicit `ip_address` inputs do not evaluate the zero-count address module.
   - `modules/dns` appends `zone_config.domain` when a recordset name has no trailing dot. Use `"A "` (empty name) to create the zone apex record (`gemini.internal.`).
   - `modules/certificate-authority-service` at `v60.0.0` expects `create_pool.enterprise_tier` (not `tier`), `key_spec = { algorithm = "..." }` (not `key_spec_algorithm`), and snake_case `key_usage` keys (`cert_sign`, `crl_sign`).
-- **Stage 0 APIs & Roles:** Requires `certificatemanager.googleapis.com`, `dns.googleapis.com`, and `privateca.googleapis.com`, `roles/certificatemanager.owner`, `roles/compute.loadBalancerAdmin`, `roles/compute.securityAdmin`, `roles/dns.admin`, and `roles/privateca.admin` on `service-01/iac-rw`, `roles/privateca.certificateRequester` on `$iam_principals:service_agents/_self_/certificatemanager`, and `roles/dns.admin` on `host.yaml` for binding service-project private DNS zones to the Shared VPC.
+- **Stage 0 APIs & Roles (`0-prereqs/custom-domains.tf`):** Gated by `custom_domains_config.enable = true`. Uses additive `google_project_service`, `google_project_service_identity`, and `google_project_iam_member` resources (non-overlapping with `project-factory` authoritative bindings in `service-01.yaml` and `host.yaml`) for `certificatemanager.googleapis.com`, `dns.googleapis.com`, `privateca.googleapis.com`, `iac-rw` LB/Cloud Armor/CA/DNS roles, Certificate Manager service agent `roles/certificatemanager.serviceAgent` + `roles/privateca.certificateRequester`, and host-project `roles/dns.admin` (when `networking_config.create = true`).
