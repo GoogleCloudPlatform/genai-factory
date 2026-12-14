@@ -100,6 +100,8 @@ done
 
 # === PATHS & DEPENDENCIES ===
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./gemini-common.sh
+source "${SCRIPT_DIR}/gemini-common.sh"
 CONFIG_FILE="${CONFIG_OVERRIDE:-${SCRIPT_DIR}/config.json}"
 ENV_QUOTA_PROJECT_ID="${QUOTA_PROJECT_ID:-}"
 
@@ -186,28 +188,6 @@ DELETE_UNASSIGNED=false
 BATCH_SIZE=100
 GROUP_EMAILS=()
 GROUP_SUBSCRIPTIONS=()
-
-get_quota_project() {
-	if [ -n "${ENV_QUOTA_PROJECT_ID:-}" ]; then
-		echo "$ENV_QUOTA_PROJECT_ID"
-	elif [ -n "${CONFIG_QUOTA_PROJECT_ID:-}" ]; then
-		echo "$CONFIG_QUOTA_PROJECT_ID"
-	elif [ -n "${CLOUDSDK_CORE_PROJECT:-}" ]; then
-		echo "$CLOUDSDK_CORE_PROJECT"
-	else
-		echo "$PROJECT_ID"
-	fi
-}
-
-run_gcloud_with_quota() {
-	local quota_project
-	quota_project="$(get_quota_project)"
-	if [ -n "$quota_project" ]; then
-		CLOUDSDK_BILLING_QUOTA_PROJECT="$quota_project" gcloud "$@"
-	else
-		gcloud "$@"
-	fi
-}
 
 load_project_entry() {
 	local proj_json="$1"

@@ -68,7 +68,7 @@ WORKDIR /app
 # config.json is optional: the trailing glob bakes it in when it exists in the
 # build context, and is simply skipped when it doesn't (config.json.example
 # always matches, so the COPY never fails on an empty glob).
-COPY gemini-license-sync.sh gemini-helpers.sh entrypoint.sh config.json.example config.json* ./
+COPY gemini-common.sh gemini-license-sync.sh gemini-helpers.sh entrypoint.sh config.json.example config.json* ./
 RUN chmod +x /app/*.sh && chown -R app:app /app
 
 USER app
