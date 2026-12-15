@@ -167,8 +167,8 @@ values:
   : condition: []
     project: your-prefix-gf-geap-0
     role: roles/secretmanager.secretAccessor
-  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/secretmanager.viewer"]
-  : condition: []
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/secretmanager.viewer"]:
+    condition: []
     project: your-prefix-gf-geap-0
     role: roles/secretmanager.viewer
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/serviceusage.serviceUsageConsumer"]
@@ -456,6 +456,10 @@ values:
     project: your-prefix-gf-geap-0
     service: storage.googleapis.com
     timeouts:
+  module.projects.module.projects["service-01"].google_project_service_identity.default["agentregistry.googleapis.com"]:
+    project: your-prefix-gf-geap-0
+    service: agentregistry.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["aiplatform.googleapis.com"]:
     project: your-prefix-gf-geap-0
     service: aiplatform.googleapis.com
@@ -515,7 +519,7 @@ counts:
   google_project_iam_custom_role: 2
   google_project_iam_member: 25
   google_project_service: 17
-  google_project_service_identity: 8
+  google_project_service_identity: 9
   google_service_account: 1
   google_service_account_iam_member: 1
   google_storage_bucket: 1
@@ -523,7 +527,7 @@ counts:
   google_storage_project_service_account: 1
   local_file: 2
   modules: 5
-  resources: 81
+  resources: 82
   terraform_data: 2
 
 outputs:
