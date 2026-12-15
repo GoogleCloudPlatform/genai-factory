@@ -100,6 +100,8 @@ done
 
 # === PATHS & DEPENDENCIES ===
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./gemini-common.sh
+source "${SCRIPT_DIR}/gemini-common.sh"
 CONFIG_FILE="${CONFIG_OVERRIDE:-${SCRIPT_DIR}/config.json}"
 ENV_QUOTA_PROJECT_ID="${QUOTA_PROJECT_ID:-}"
 
@@ -186,18 +188,6 @@ DELETE_UNASSIGNED=false
 BATCH_SIZE=100
 GROUP_EMAILS=()
 GROUP_SUBSCRIPTIONS=()
-
-get_quota_project() {
-	if [ -n "${ENV_QUOTA_PROJECT_ID:-}" ]; then
-		echo "$ENV_QUOTA_PROJECT_ID"
-	elif [ -n "${CONFIG_QUOTA_PROJECT_ID:-}" ]; then
-		echo "$CONFIG_QUOTA_PROJECT_ID"
-	elif [ -n "${CLOUDSDK_CORE_PROJECT:-}" ]; then
-		echo "$CLOUDSDK_CORE_PROJECT"
-	else
-		echo "$PROJECT_ID"
-	fi
-}
 
 load_project_entry() {
 	local proj_json="$1"
@@ -333,7 +323,7 @@ validate_all_projects() {
 		if [ -z "$PROJECT_NUMBER" ] || [ "$PROJECT_NUMBER" = "123456789012" ] || [[ "$PROJECT_NUMBER" == PROJECT_NUMBER_* ]]; then
 			if [ -n "$PROJECT_ID" ] && [ "$PROJECT_ID" != "your-project-id" ] && [[ "$PROJECT_ID" != your-*-project-id ]] && [[ "$PROJECT_ID" != PROJECT_ID_* ]]; then
 				log INFO "[${PROJECT_ID}] Project Number not set (${PROJECT_NUMBER:-empty}). Attempting auto-discovery..."
-				PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null || echo "")
+				PROJECT_NUMBER=$(run_gcloud_with_quota projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null || echo "")
 				if [ -z "$PROJECT_NUMBER" ]; then
 					log ERROR "[${PROJECT_ID}] Could not auto-discover PROJECT_NUMBER."
 					log ERROR "Check your IAM permissions or set project_number manually in config.json."
@@ -385,7 +375,7 @@ validate_all_projects() {
 
 get_group_members() {
 	local group_email="$1"
-	gcloud identity groups memberships list \
+	run_gcloud_with_quota identity groups memberships list \
 		--group-email="${group_email}" \
 		--format="value(preferredMemberKey.id)"
 }
@@ -750,7 +740,7 @@ run_wizard() {
 			exit 1
 		}
 		echo "Looking up the project number..."
-		detected_number=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null || echo "")
+		detected_number=$(run_gcloud_with_quota projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null || echo "")
 		[ -n "$detected_number" ] && echo -e "  ${C_GREEN}✓ Detected: ${detected_number}${C_RESET}  (press Enter to accept)"
 		PROJECT_NUMBER=$(_ask "Project number" "$detected_number")
 		[ -z "$PROJECT_NUMBER" ] && {

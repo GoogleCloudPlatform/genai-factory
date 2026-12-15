@@ -59,10 +59,12 @@ Cloud Identity / Workspace admin roles (for `gcloud identity groups memberships 
 - Groups Admin role, OR
 - Groups Reader role in Cloud Identity
 
+> Note: When running interactively as a user, the authenticated user must belong to the same Cloud Identity / Google Workspace tenant as the target Google Groups (Workspace admin roles cannot be assigned to external users, and when *Groups for Business > Sharing settings > Accessing groups from outside this organization* is **Private** — the default — external users fail `groups:lookup` even if they are Group Owners or Members). For service accounts, assign `Groups Reader` directly in the target tenant's Google Admin console (*Account > Admin roles > Groups Reader > Assign service accounts*).
+
 Google Cloud IAM roles (for querying and assigning licenses via the Discovery Engine API across all configured projects):
 
 - **Discovery Engine Admin** (`roles/discoveryengine.admin`) — or **Discovery Engine Editor** (`roles/discoveryengine.editor`) — on **every target project** listed in `projects[]`. (`roles/discoveryengine.admin` also includes `resourcemanager.projects.get`, allowing automatic `project_number` lookup when `project_number` is omitted.)
-- **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`) on the **quota project** sent in `X-Goog-User-Project` (`quota_project_id` or `CLOUDSDK_CORE_PROJECT` when running centrally, or each target project if no central quota project is set).
+- **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`) on the **quota project** used for both Discovery Engine `curl` calls (`X-Goog-User-Project`) and `gcloud` calls (`CLOUDSDK_BILLING_QUOTA_PROJECT`: `quota_project_id` or `CLOUDSDK_CORE_PROJECT` when running centrally, or each target project if no central quota project is set).
 
 ## Quick start (guided setup)
 
@@ -378,7 +380,7 @@ gcloud run jobs update "$JOB" --region="$REGION" --image="$IMAGE"
 
 ### `quota_project_id` (top-level, optional)
 
-Specifies the Google Cloud project sent in the `X-Goog-User-Project` header for all Discovery Engine API calls across every project in `projects[]`. Resolution precedence:
+Specifies the Google Cloud project used for API quota billing across every project in `projects[]` — sent via the `X-Goog-User-Project` header on Discovery Engine `curl` calls and via `CLOUDSDK_BILLING_QUOTA_PROJECT` on `gcloud` calls (`gcloud identity groups memberships list` and project metadata lookups). Resolution precedence:
 
 1. `$QUOTA_PROJECT_ID` environment variable
 2. `quota_project_id` in `config.json`
@@ -494,7 +496,7 @@ List all currently assigned licenses to confirm the sync worked:
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| `"No members found in group"` | Check that the authenticated `gcloud` account can list group memberships. You may need the Groups Reader or Groups Admin role in Cloud Identity. |
+| `"No members found in group"` or Cloud Identity lookup failure | Check that the authenticated account has Groups Reader or Groups Admin in Cloud Identity (for interactive user runs, the user must belong to the same Cloud Identity / Google Workspace tenant as the group; for service accounts, assign `Groups Reader` via *Assign service accounts* in Admin Console), and that `cloudidentity.googleapis.com` is enabled on the resolved quota project (`quota_project_id`, `CLOUDSDK_CORE_PROJECT`, or target `project_id`). |
 | HTTP 403 on license assignment | Confirm the account has `discoveryengine.userLicenses.batchUpdate` permission and Billing Account Administrator on the billing account tied to the subscriptions. |
 | HTTP 400 / invalid `licenseConfig` | Check your `PROJECT_NUMBER` (not project ID) and `SUBSCRIPTION_ID`. Run `./gemini-helpers.sh list-configs` to list valid configs. |
 | Users not gaining access after assignment | License propagation can take up to 30 minutes. Make sure users also have the Discovery Engine User IAM role on the project. |

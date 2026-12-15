@@ -31,6 +31,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./gemini-common.sh
+source "${SCRIPT_DIR}/gemini-common.sh"
 ENV_QUOTA_PROJECT_ID="${QUOTA_PROJECT_ID:-}"
 ENV_PROJECT_ID="${PROJECT_ID:-}"
 ENV_LOCATION="${LOCATION:-}"
@@ -106,18 +108,6 @@ PROJECT_ID=""
 LOCATION="global"
 ENDPOINT_LOCATION="global"
 
-_get_quota_project() {
-	if [ -n "${ENV_QUOTA_PROJECT_ID:-}" ]; then
-		echo "$ENV_QUOTA_PROJECT_ID"
-	elif [ -n "${CONFIG_QUOTA_PROJECT_ID:-}" ]; then
-		echo "$CONFIG_QUOTA_PROJECT_ID"
-	elif [ -n "${CLOUDSDK_CORE_PROJECT:-}" ]; then
-		echo "$CLOUDSDK_CORE_PROJECT"
-	else
-		echo "$PROJECT_ID"
-	fi
-}
-
 _is_placeholder_project() {
 	local pid="$1"
 	[ -z "$pid" ] || [ "$pid" = "your-project-id" ] || [[ "$pid" == your-*-project-id ]] || [[ "$pid" == PROJECT_ID_* ]]
@@ -148,7 +138,7 @@ _header() {
 
 _project_header() {
 	echo ""
-	echo "--- Project: ${PROJECT_ID} (location: ${LOCATION}, quota: $(_get_quota_project)) ---"
+	echo "--- Project: ${PROJECT_ID} (location: ${LOCATION}, quota: $(get_quota_project)) ---"
 }
 
 _require_gcloud() {
@@ -319,7 +309,7 @@ cmd_check_prereqs() {
 		for idx in "${!TARGET_ENTRIES[@]}"; do
 			_load_target_entry "${TARGET_ENTRIES[$idx]}"
 			printf "  IAM (${PROJECT_ID}) ... "
-			roles=$(gcloud projects get-iam-policy "$PROJECT_ID" \
+			roles=$(run_gcloud_with_quota projects get-iam-policy "$PROJECT_ID" \
 				--flatten="bindings[].members" \
 				--format="value(bindings.role)" \
 				--filter="bindings.members:$account" 2>/dev/null || echo "")
@@ -361,7 +351,7 @@ cmd_get_project_number() {
 		seen_pids="${seen_pids}${PROJECT_ID}"$'\n'
 
 		echo "  Project ID:     ${PROJECT_ID}"
-		if number=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null) && [ -n "$number" ]; then
+		if number=$(run_gcloud_with_quota projects describe "$PROJECT_ID" --format="value(projectNumber)" 2>/dev/null) && [ -n "$number" ]; then
 			echo "  Project Number: ${number}"
 			echo "    \"project_number\": \"${number}\""
 		else
@@ -389,7 +379,7 @@ cmd_list_configs() {
 		curl -s -X GET \
 			-H "Authorization: Bearer ${token}" \
 			-H "Content-Type: application/json" \
-			-H "X-Goog-User-Project: $(_get_quota_project)" \
+			-H "X-Goog-User-Project: $(get_quota_project)" \
 			"https://${ENDPOINT_LOCATION}-discoveryengine.googleapis.com/v1/projects/${PROJECT_ID}/locations/${LOCATION}/userStores/default_user_store/licenseConfigsUsageStats" |
 			jq -r '.licenseConfigUsageStats[]? | .licenseConfig | split("/") | last'
 	done
@@ -415,7 +405,7 @@ cmd_list_licenses() {
 		curl -s -X GET \
 			-H "Authorization: Bearer ${token}" \
 			-H "Content-Type: application/json" \
-			-H "X-Goog-User-Project: $(_get_quota_project)" \
+			-H "X-Goog-User-Project: $(get_quota_project)" \
 			"https://${ENDPOINT_LOCATION}-discoveryengine.googleapis.com/v1/projects/${PROJECT_ID}/locations/${LOCATION}/userStores/default_user_store/userLicenses" |
 			jq .
 	done
@@ -453,7 +443,7 @@ cmd_find_user() {
 			local resp match
 			resp=$(curl -s -G \
 				-H "Authorization: Bearer ${access_token}" \
-				-H "X-Goog-User-Project: $(_get_quota_project)" \
+				-H "X-Goog-User-Project: $(get_quota_project)" \
 				"$url" \
 				--data-urlencode "pageSize=1000" \
 				${page_token:+--data-urlencode "pageToken=${page_token}"})
