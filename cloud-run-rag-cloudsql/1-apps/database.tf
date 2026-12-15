@@ -51,25 +51,22 @@ resource "google_dns_record_set" "cloudsql_dns_record_set" {
   name         = module.cloudsql.dns_name
   type         = "A"
   ttl          = 300
-  rrdatas      = [google_compute_address.cloudsql_address.address]
+  rrdatas      = [module.psc_endpoint.addresses.published_services[var.name]]
 }
 
-resource "google_compute_address" "cloudsql_address" {
-  name         = var.name
-  project      = var.project_id
-  address_type = "INTERNAL"
-  subnetwork   = try(var.subnet_self_links[var.networking_config.subnet], var.networking_config.subnet)
-  region       = var.region
-}
-
-resource "google_compute_forwarding_rule" "cloudsql_psc_endpoint" {
-  name                  = var.name
-  project               = var.project_id
-  region                = var.region
-  target                = module.cloudsql.psc_service_attachment_link
-  load_balancing_scheme = ""
-  network               = try(var.vpc_self_links[var.networking_config.vpc], var.networking_config.vpc)
-  ip_address            = google_compute_address.cloudsql_address.id
+module "psc_endpoint" {
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v61.0.0"
+  project_id = var.project_id
+  published_services = {
+    (var.name) = {
+      region     = var.region
+      subnetwork = var.networking_config.subnet
+      target     = module.cloudsql.psc_service_attachment_link
+    }
+  }
+  context = {
+    subnets = var.subnet_self_links
+  }
 }
 
 module "cloudsql" {
