@@ -164,12 +164,6 @@ values:
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
-  google_dns_record_set.cloudsql_dns_record_set:
-    managed_zone: gf-rrag-0-cloudsql
-    project: prefix-gf-rrag-0
-    routing_policy: []
-    ttl: 300
-    type: A
   module.address-ilb[0].google_compute_address.internal["ilb-01"]:
     address_type: INTERNAL
     description: Terraform managed.
@@ -595,6 +589,13 @@ values:
       goog-terraform-provisioned: 'true'
     timeouts:
     visibility: private
+  module.dns_private_zone_cloudsql.google_dns_record_set.dns_record_set["A "]:
+    deletion_policy: DELETE
+    managed_zone: gf-rrag-0-cloudsql
+    project: prefix-gf-rrag-0
+    routing_policy: []
+    ttl: 300
+    type: A
   module.lb_external[0].google_compute_backend_service.default["default"]:
     affinity_cookie_ttl_sec:
     backend:

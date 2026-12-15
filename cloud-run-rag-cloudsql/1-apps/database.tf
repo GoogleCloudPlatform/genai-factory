@@ -39,19 +39,18 @@ module "dns_private_zone_cloudsql" {
       client_networks = [var.networking_config.vpc]
     }
   }
-  recordsets = {}
+  recordsets = {
+    "A " = {
+      ttl     = 300
+      records = ["$addresses:psc"]
+    }
+  }
   context = {
+    addresses = {
+      psc = google_compute_address.cloudsql_address.address
+    }
     networks = var.vpc_self_links
   }
-}
-
-resource "google_dns_record_set" "cloudsql_dns_record_set" {
-  project      = var.project_id
-  managed_zone = module.dns_private_zone_cloudsql.name
-  name         = module.cloudsql.dns_name
-  type         = "A"
-  ttl          = 300
-  rrdatas      = [google_compute_address.cloudsql_address.address]
 }
 
 resource "google_compute_address" "cloudsql_address" {
