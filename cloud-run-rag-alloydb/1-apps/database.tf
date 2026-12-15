@@ -98,17 +98,16 @@ module "psc_consumer_dns_zone" {
       client_networks = [var.networking_config.vpc]
     }
   }
-  recordsets = {}
+  recordsets = {
+    "A " = {
+      ttl     = 300
+      records = ["$addresses:psc"]
+    }
+  }
   context = {
+    addresses = {
+      psc = module.psc_consumer_address.internal_addresses[var.name].address
+    }
     networks = var.vpc_self_links
   }
-}
-
-resource "google_dns_record_set" "psc_consumer_dns_record" {
-  name         = module.alloydb.psc_dns_name
-  project      = var.project_id
-  type         = "A"
-  ttl          = 300
-  managed_zone = module.psc_consumer_dns_zone.name
-  rrdatas      = [module.psc_consumer_address.internal_addresses[var.name].address]
 }
