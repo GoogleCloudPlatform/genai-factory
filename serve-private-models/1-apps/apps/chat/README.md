@@ -17,4 +17,5 @@ curl -X POST https://YOUR_DOMAIN/predict \
 - `REGION`: the GCP region (defaults to `europe-west1`).
 - `ENDPOINT_ID`: the Vertex AI Private Endpoint ID.
 - `ENDPOINT_IP_ADDRESS`: the Private Service Connect consumer IP address targeting the endpoint's service attachment.
-- `MODEL_ARMOR_TEMPLATE`: the optional Model Armor template resource name for prompt and response sanitization.
+- `MODEL_ARMOR_TEMPLATE`: the Model Armor template resource name for prompt and response sanitization. When unset, prompts and responses are blocked.
+- `ALLOW_UNPROTECTED_MODEL_ARMOR`: set to `true` to skip Model Armor inspection when `MODEL_ARMOR_TEMPLATE` is unset (defaults to `false`).
