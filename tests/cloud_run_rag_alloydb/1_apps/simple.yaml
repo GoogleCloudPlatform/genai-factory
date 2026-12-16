@@ -116,13 +116,6 @@ values:
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
-  google_dns_record_set.psc_consumer_dns_record:
-    deletion_policy: DELETE
-    managed_zone: gf-rrag-0-alloydb
-    project: prefix-gf-rrag-0
-    routing_policy: []
-    ttl: 300
-    type: A
   module.address-ext-glb[0].google_compute_global_address.global["ext-glb-01"]:
     address_type:
     deletion_policy: DELETE
@@ -912,6 +905,13 @@ values:
       goog-terraform-provisioned: 'true'
     timeouts:
     visibility: private
+  module.psc_consumer_dns_zone.google_dns_record_set.dns_record_set["A "]:
+    deletion_policy: DELETE
+    managed_zone: gf-rrag-0-alloydb
+    project: prefix-gf-rrag-0
+    routing_policy: []
+    ttl: 300
+    type: A
   module.psc_endpoint.google_compute_address.published_services["gf-rrag-0"]:
     address_type: INTERNAL
     deletion_policy: DELETE
