@@ -15,11 +15,14 @@
  */
 
 enable_deletion_protection = ${enable_deletion_protection}
+%{ if network_attachment_id != null ~}
 
 network_attachment_id = "${network_attachment_id}"
+%{ endif ~}
 
 networking_config = {
-  vpc    = "${networking_config.vpc}"
+  subnet = "${try(networking_config.subnet, "")}"
+  vpc    = "${try(networking_config.vpc, "")}"
 }
 
 prefix = "${prefix}"

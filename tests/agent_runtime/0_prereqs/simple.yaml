@@ -14,16 +14,6 @@
 # limitations under the License.
 
 values:
-  google_compute_network_attachment.network_attachment[0]:
-    connection_preference: ACCEPT_MANUAL
-    deletion_policy: DELETE
-    description: Network attachment for Agent Runtime PSC-I
-    name: test
-    producer_accept_lists:
-    producer_reject_lists:
-    project: test-gf-ar-hp-0
-    region: europe-west1
-    timeouts:
   google_service_account_iam_member.me_sa_token_creator[0]:
     condition: []
     role: roles/iam.serviceAccountTokenCreator
@@ -700,10 +690,10 @@ values:
       - serviceAccount:iac-rw@test-gf-ar-0.iam.gserviceaccount.com
     role: roles/storage.objectUser
     timeouts:
-  module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/compute.networkAdmin"]:
+  module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/compute.networkUser"]:
     condition: []
     project: test-gf-ar-hp-0
-    role: roles/compute.networkAdmin
+    role: roles/compute.networkUser
   module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/dns.peer"]:
     condition: []
     project: test-gf-ar-hp-0
@@ -726,6 +716,10 @@ values:
                   - projects/test-gf-ar-hp-0/regions/europe-west1/subnetworks/sub-0
                 denied_values:
     timeouts:
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["$custom_roles:psc_manager"]:
+    condition: []
+    project: test-gf-ar-0
+    role: projects/test-gf-ar-0/roles/psc_manager
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/aiplatform.admin"]:
     condition: []
     members:
@@ -802,30 +796,6 @@ values:
     condition: []
     project: test-gf-ar-hp-0
     role: roles/agentgateway.serviceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["aiplatform"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.serviceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["aiplatform-cc"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.customCodeServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["aiplatform-ft"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.serviceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["aiplatform-pie"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.serviceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["aiplatform-re"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.reasoningEngineServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["aiplatform-vm"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.notebookServiceAgent
   module.projects.module.projects["host"].google_project_iam_member.service_agents["compute-system"]:
     condition: []
     project: test-gf-ar-hp-0
@@ -842,65 +812,6 @@ values:
     condition: []
     project: test-gf-ar-hp-0
     role: roles/networkconnectivity.serviceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-bp"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.batchPredictionServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-eval"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.rapidevalServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-ex"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.extensionServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-ex-cc"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.extensionCustomCodeServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-mm"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.modelMonitoringServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-moss-ft"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.tuningServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-nb"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.colabServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-op"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.onlinePredictionServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-rag"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.ragServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-sandbox"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.agentSandboxServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-shtune"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.user
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-telemetry"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.telemetryServiceAgent
-  module.projects.module.projects["host"].google_project_iam_member.service_agents["vertex-tune"]:
-    condition: []
-    project: test-gf-ar-hp-0
-    role: roles/aiplatform.tuningServiceAgent
-  module.projects.module.projects["host"].google_project_service.project_services["aiplatform.googleapis.com"]:
-    deletion_policy: DELETE
-    disable_dependent_services: false
-    disable_on_destroy: false
-    project: test-gf-ar-hp-0
-    service: aiplatform.googleapis.com
-    timeouts:
   module.projects.module.projects["host"].google_project_service.project_services["compute.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
@@ -935,10 +846,6 @@ values:
     disable_on_destroy: false
     project: test-gf-ar-hp-0
     service: networkservices.googleapis.com
-    timeouts:
-  module.projects.module.projects["host"].google_project_service_identity.default["aiplatform.googleapis.com"]:
-    project: test-gf-ar-hp-0
-    service: aiplatform.googleapis.com
     timeouts:
   module.projects.module.projects["host"].google_project_service_identity.default["dns.googleapis.com"]:
     project: test-gf-ar-hp-0
@@ -976,6 +883,20 @@ values:
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
+  module.projects.module.projects["service-01"].google_project_iam_custom_role.roles["psc_manager"]:
+    deletion_policy: DELETE
+    description: Allows identities to manage network attachments and accept PSC-I
+      connections.
+    permissions:
+      - compute.networkAttachments.create
+      - compute.networkAttachments.delete
+      - compute.networkAttachments.get
+      - compute.networkAttachments.update
+      - compute.regionOperations.get
+    project: test-gf-ar-0
+    role_id: psc_manager
+    stage: GA
+    title: PSC manager
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["agentgateway"]:
     condition: []
     project: test-gf-ar-0
@@ -1132,6 +1053,13 @@ values:
     disable_on_destroy: false
     project: test-gf-ar-0
     service: firestore.googleapis.com
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["iam.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: test-gf-ar-0
+    service: iam.googleapis.com
     timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["logging.googleapis.com"]:
     deletion_policy: DELETE
@@ -1417,7 +1345,6 @@ values:
 counts:
   google_compute_address: 1
   google_compute_network: 1
-  google_compute_network_attachment: 1
   google_compute_route: 3
   google_compute_shared_vpc_host_project: 1
   google_compute_shared_vpc_service_project: 1
@@ -1431,10 +1358,11 @@ counts:
   google_network_services_gateway: 1
   google_org_policy_policy: 1
   google_project: 2
-  google_project_iam_binding: 11
-  google_project_iam_member: 51
+  google_project_iam_binding: 12
+  google_project_iam_custom_role: 1
+  google_project_iam_member: 32
   google_project_service: 20
-  google_project_service_identity: 12
+  google_project_service_identity: 11
   google_service_account: 1
   google_service_account_iam_member: 1
   google_storage_bucket: 1
@@ -1442,7 +1370,7 @@ counts:
   google_storage_project_service_account: 1
   local_file: 2
   modules: 11
-  resources: 162
+  resources: 143
   terraform_data: 2
 
 outputs:

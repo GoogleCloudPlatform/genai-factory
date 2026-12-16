@@ -71,15 +71,16 @@ variable "name" {
 }
 
 variable "network_attachment_id" {
-  description = "The network attachment ID."
+  description = "Optional existing PSC-I network attachment ID. When null and var.agent_gateway_ids is unset, this stage creates a network attachment in var.project_id targeting var.networking_config.subnet."
   type        = string
   default     = null
 }
 
 variable "networking_config" {
-  description = "The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links."
+  description = "The networking configuration. Each element is either the id of the resource or the key of the corresponding var.vpc_self_links or var.subnet_self_links map."
   type = object({
-    vpc = string
+    subnet = optional(string)
+    vpc    = string
   })
   nullable = false
 }
