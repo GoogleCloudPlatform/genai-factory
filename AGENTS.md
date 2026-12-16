@@ -99,7 +99,7 @@ The commands to deploy the applications are independent of Terraform, as they ar
 
 ## Development Workflow
 
-All instructions to develop and run tests in this repository are contained in the [CONTRIBUTING.md](./CONTRIBUTING.md) file in the root of this repository. Here is a summary.
+All instructions to develop and run tests in this repository are contained in [CONTRIBUTING.md](./CONTRIBUTING.md), and the step-by-step PR workflow and gates for AI coding agents are codified in the [`maintain-contributing`](./.agents/skills/maintain-contributing/SKILL.md) skill. Here is a summary.
 
 ### Prerequisites
 
@@ -193,6 +193,7 @@ uv run yamlfix tests/cloud_run_single/0_prereqs/simple.yaml
 
 ### Contributing
 
+- **Workflow & PR Gates:** Before implementing, testing, or opening a pull request, read [CONTRIBUTING.md](./CONTRIBUTING.md) and load the [`maintain-contributing`](./.agents/skills/maintain-contributing/SKILL.md) skill plus the relevant factory `SKILL.md` and shared sub-skills (indexed in [`.agents/skills/README.md`](./.agents/skills/README.md)).
 - **Branching:** Use `feat/<name-of-feature>` for features and `bug/<name-of-bug>` for bugs.
 - **Commits:** Create atomic commits with clear messages.
 - **Docs:** Do NOT manually edit the variables/outputs tables in READMEs; use `uv run tools/tfdoc.py`.

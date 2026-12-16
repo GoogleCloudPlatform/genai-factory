@@ -39,4 +39,5 @@ ______________________________________________________________________
 
 ## Repository Maintenance Skills (`maintain-*`)
 
+- **[maintain-contributing](./maintain-contributing/SKILL.md)**: Contributing changes, running pre-commit/inventory/pytest gates, performing live GCP E2E verification and teardown, and opening pull requests.
 - **[maintain-release-process](./maintain-release-process/SKILL.md)**: Cutting, verifying, and publishing a new GitHub release of the GenAI Factory repository.
