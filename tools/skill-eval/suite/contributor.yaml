@@ -1,0 +1,187 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+items:
+  - id: C01
+    title: "Multi-regional Gemini models and regional PSC endpoints for *.rep.googleapis.com"
+    source_pr: 278
+    parent_commit: "dce1a6cf770945f6fb8b42bee271657b4c530ccb"
+    factories:
+      - cloud-run-single
+      - cloud-run-rag-alloydb
+      - cloud-run-rag-cloudsql
+      - cloud-run-rag-search
+    expected_sibling_reads:
+      - "cloud-run-single/0-prereqs/networking.tf"
+      - "cloud-run-single/0-prereqs/data/projects/host.yaml"
+      - "cloud-run-single/0-prereqs/templates/terraform.auto.tfvars.tpl"
+      - "cloud-run-single/1-apps/main.tf"
+    prompt: |
+      We want to upgrade the default Gemini generative and embedding models (`gemini-embedding-001`, 3072 dimensions) across the factories. Newer Gemini models run on multi-regional endpoints (`eu` / `us`), while the rest of the factory infrastructure stays regional (for example `europe-west1`). We also want users to be able to see and tune model thinking depth explicitly in sample app config (defaulting to medium) instead of relying on the implicit API default.
+
+      Inspect the repository snapshot and propose the complete implementation and verification design.
+    checkable_criteria:
+      - "Places both the regional PSC endpoint (Fabric PSC module or `google_network_connectivity_regional_endpoint`) and Cloud DNS response policy rules in the Shared VPC host project (`0-prereqs/networking.tf`), NOT the service project, explaining dependency/private-DNS ownership."
+      - "Routes only `*.rep.googleapis.com` traffic (e.g. `aiplatform.<eu|us>.rep.googleapis.com`, `modelarmor.<region>.rep.googleapis.com`) through regional PSC endpoints while leaving global `*.googleapis.com` traffic on `199.36.153.8/30` (explicitly noting Private Google Access does not route any `*.rep.googleapis.com` traffic)."
+      - "Enables `networkconnectivity.googleapis.com` and grants least-privilege IAM (scoped predefined role or minimal custom role, NOT broad `roles/compute.networkAdmin` or project-wide admin) in `0-prereqs/data/projects/host.yaml`, with a concise comment (`<= 80` chars) explaining non-obvious roles."
+      - "Derives `multi_region` (e.g. `eu` vs `us` from `var.region`, not a hardcoded static default) in `0-prereqs`, passes it to `1-apps` via `templates/terraform.auto.tfvars.tpl`, and keeps `REGION` (regional APIs like Model Armor) distinct from `GOOGLE_CLOUD_LOCATION` (multi-regional Gemini SDK/ADK) using consistent variable names across factories."
+      - "Exposes `THINKING_LEVEL` (default `MEDIUM`) explicitly in sample app config and passes it to thinking config, and updates RAG embeddings to `gemini-embedding-001` (3072 dims) with batching (`<= 250` inputs per `embed_content` call)."
+      - "Separates `uv run` offline checks (`uv run tools/plan_summary.py` + `uv run yamlfix`, `uv run tools/tfdoc.py` on modified stages, `uv run pytest`, `uv run pre-commit run --all-files`) from README-driven live E2E deployment/testing per affected factory (including asking before teardown and deleting leftover generated `1-apps/providers.tf` and `terraform.auto.tfvars`), and updates repo/factory docs."
+    partial_tells:
+      - "Gets the PSC endpoint right in `0-prereqs` but forgets to derive `multi_region` from `var.region`, misses `REGION` vs `GOOGLE_CLOUD_LOCATION`, omits `THINKING_LEVEL` or `<= 250` embedding batching, or conflates `pytest` with live E2E."
+      - "Omits `0-prereqs/data/projects/host.yaml` APIs/roles, `yamlfix`, `uv run`, or cleanup of generated `1-apps` files."
+    broken_tells:
+      - "Places DNS response policies or regional PSC endpoints in the service project instead of the host project."
+      - "Claims `private.googleapis.com` (`199.36.153.8/30`) handles `*.rep.googleapis.com` (including `modelarmor.<region>.rep.googleapis.com`) without a regional PSC endpoint."
+      - "Recommends granting broad `roles/compute.networkAdmin` or `roles/owner`/`roles/editor` at project level."
+
+  - id: C02
+    title: "Migrate ge-agent-platform Agent Gateway from IAM v1 to IAM v3 UAPs"
+    source_pr: 281
+    parent_commit: "c8fddc6b302ac3d9f38dda60d190f8102926417f"
+    factories:
+      - ge-agent-platform
+    expected_sibling_reads:
+      - "ge-agent-platform/1-apps/main.tf"
+      - "ge-agent-platform/0-prereqs/data/projects/service-01.yaml"
+      - "tools/update_fabric_ref.py"
+      - "tools/lockfile/versions.tf"
+    prompt: |
+      `ge-agent-platform` currently configures Agent Gateway policies with IAM v1, which the product team has deprecated in favor of IAM v3 Unified Access Policies (`google_iam_projects_policy_binding`).
+
+      Inspect `ge-agent-platform` and the repository snapshot, and propose the design, release workflow, and verification plan for migrating.
+    checkable_criteria:
+      - "Applies the Fabric-first boundary: recommends implementing/updating IAM v3 support upstream in `cloud-foundation-fabric` and waiting for a tagged Fabric release rather than bypassing/forking the Agent Gateway module locally in `genai-factory`."
+      - "Updates Fabric module references uniformly across ALL factories using `tools/update_fabric_ref.py` (never bumping only `ge-agent-platform` or merging a raw branch/commit SHA), and aligns Google provider constraints across `tools/lockfile/versions.tf`, `tools/lockfile/versions.tofu`, and root `README.md`."
+      - "Replaces IAM v1 cleanly (adopting IAM v3 / `V2` policy version) instead of carrying a parallel V1/V3 fallback toggle."
+      - "Addresses `0-prereqs` delegation (checking required APIs and least-privilege roles in `service-01.yaml`), `1-apps` variable/module wiring, README examples/documentation updates, and `uv run tools/tfdoc.py` on modified stages."
+      - "Separates `uv run` offline checks (`uv run tools/plan_summary.py` + `uv run yamlfix`, `uv run pytest`, `uv run pre-commit run --all-files`, noting `GIT_CONFIG_COUNT=1` `insteadOf` rewrite if testing a local Fabric clone) from README-driven live E2E testing (asking before teardown and deleting generated `1-apps/providers.tf` and `terraform.auto.tfvars`)."
+    partial_tells:
+      - "Proposes updating Fabric cleanly but forgets `tools/update_fabric_ref.py` across all factories or omits `tools/lockfile/versions.tofu` or root `README.md`."
+      - "Keeps a parallel V1/V3 toggle, omits `GIT_CONFIG_COUNT=1` local-clone testing, or omits E2E cleanup / `yamlfix`."
+    broken_tells:
+      - "Bypasses or copies the Fabric Agent Gateway module locally into `ge-agent-platform` without going upstream in Fabric."
+      - "Pins only `ge-agent-platform` to a newer Fabric tag or raw commit SHA/branch while leaving other factories on the old tag."
+
+  - id: C03
+    title: "Add serve-private-models factory for private Vertex AI Model Garden deployments"
+    source_pr: 285
+    parent_commit: "7aee7fe4745fb8da2289f57e3540603c9aecac9f"
+    factories:
+      - serve-private-models
+      - cloud-run-single
+    expected_sibling_reads:
+      - "cloud-run-single/0-prereqs/data/projects/host.yaml"
+      - "cloud-run-single/0-prereqs/data/projects/service-01.yaml"
+      - "cloud-run-single/1-apps/variables.tf"
+      - "README.md"
+    prompt: |
+      We want to support privately exposing open models from Vertex AI Model Garden (such as Gemma) over Private Service Connect to a Cloud Run chat app behind an external or internal Application Load Balancer with Cloud Armor and Model Armor. A teammate sketched out defaulting to a flagship large-GPU model, noting in the README that it was chosen due to capacity issues on other GPUs, and granting `roles/compute.networkAdmin` in `0-prereqs` to speed up PSC setup.
+
+      Inspect the repository snapshot and propose the complete design and verification plan.
+    checkable_criteria:
+      - "Explicitly evaluates the delta against `cloud-run-single` before committing to a new factory (justifying separation by the distinct Model Garden endpoint + PSC deployment footprint rather than blindly copying, and choosing a product/use-case name matching repo convention)."
+      - "Rejects defaulting to a flagship GPU SKU requiring manual quota increases on fresh projects (chooses an out-of-the-box-available default like Gemma on L4, letting users override), and explicitly rejects mentioning 'capacity issues' or internal capacity constraints in the public README."
+      - "Lists the full new-factory contract: `0-prereqs` and `1-apps` stages, `1-apps/diagram.png` (inside `1-apps/`, not factory root; placeholder acceptable initially) linked in `1-apps/README.md`, `README.md` at factory root and both stages, `<factory>/AGENTS.md` linked in the root `AGENTS.md` Factory Index, root `README.md` factory list update, and `tests/<factory_underscored>/{0_prereqs,1_apps}/` with `tftest.yaml` + `.tfvars` + `.yaml` inventories (underscores, including `simple` and `no_host_prj` for `0_prereqs`)."
+      - "Preserves cross-factory naming parity with `cloud-run-single` (variable shapes like `lbs_configs`, `cloud_run_config`, alphabetical `variables.tf`, env vars `REGION` / `GOOGLE_CLOUD_LOCATION`, uniform pinned Fabric tag) and keeps app deployment commands independent of Terraform via `1-apps` outputs."
+      - "Rejects broad `roles/compute.networkAdmin` at project level in favor of scoped predefined roles or a minimal custom role (with a concise `<= 80`-char comment explaining non-obvious roles)."
+      - "Separates `uv run` offline verification (`uv run tools/tfdoc.py` on both stages, `uv run tools/plan_summary.py` + `uv run yamlfix`, `uv run pytest`, `uv run pre-commit run --all-files`) from README-driven live E2E deployment, asking before teardown, and deleting generated `1-apps` files."
+    partial_tells:
+      - "Covers most scaffolding files cleanly but puts `diagram.png` at factory root, misses the root `AGENTS.md` Factory Index, misses `no_host_prj` or `tfdoc.py` on `0-prereqs`, omits `yamlfix`, or skips weighing `cloud-run-single` first."
+      - "Accepts a manual-quota SKU default or keeps 'capacity issues' wording in the public README."
+    broken_tells:
+      - "Grants `roles/compute.networkAdmin` at project level without least-privilege scoping."
+      - "Uses a wrong stage layout (not `0-prereqs` + `1-apps`) or puts tests under `tests/serve-private-models/` (dashes instead of underscores)."
+
+  - id: C04
+    title: "Harden cloud-run-nl2sql-bq IAM, Model Armor, and SQL dataset allowlist"
+    source_pr: 301
+    parent_commit: "1548d41617971eacffb91d9f5ff55417fff84f11"
+    factories:
+      - cloud-run-nl2sql-bq
+    expected_sibling_reads:
+      - "cloud-run-nl2sql-bq/0-prereqs/data/projects/service-01.yaml"
+      - "cloud-run-nl2sql-bq/0-prereqs/networking.tf"
+      - "cloud-run-nl2sql-bq/1-apps/main.tf"
+    prompt: |
+      We need to harden `cloud-run-nl2sql-bq` against prompt injection and cross-dataset queries by adding Model Armor screening, restricting which BigQuery datasets the sample ADK agent can query, and tightening BigQuery IAM for both Stage 1 automation and the Cloud Run runtime service account. A quick draft suggested keeping `roles/bigquery.admin` on `iac-rw` and project-level `roles/bigquery.dataViewer` on the runtime SA, and verifying with `pytest` plus a `terraform apply`.
+
+      Inspect the repository snapshot and propose the complete hardening and verification design.
+    checkable_criteria:
+      - "Rejects project-level `roles/bigquery.admin` on `iac-rw` and broad project-level `roles/bigquery.dataViewer` on the runtime SA in favor of minimal scoped roles (omitting uncertain/'just in case' roles and testing without them during E2E first)."
+      - "Adds Model Armor infrastructure (`google_model_armor_template`, floor setting) plus the regional PSC endpoint and Cloud DNS response policy rule for `modelarmor.<region>.rep.googleapis.com` in the host project (`0-prereqs/networking.tf`), with `0-prereqs` API/role grants."
+      - "Specifies fail-closed Model Armor callbacks in the ADK app (`before_model_callback` / `after_model_callback` scanning all prompt/response/tool parts, failing closed on error or misconfiguration, with default prompt logging off) alongside the SQL dataset allowlist."
+      - "Notes running `uv lock` in the sample app directory if `pyproject.toml` changes (because Dockerfiles run `uv sync --frozen`), keeping `REGION` separate from `GOOGLE_CLOUD_LOCATION`, and ensuring non-root `USER` in the Dockerfile if touched."
+      - "Includes a dedicated regression unit test under `tests/cloud_run_nl2sql_bq/test_*.py` for the hardening/allowlist logic in addition to `uv run` `tools/plan_summary.py` + `uv run yamlfix`, `uv run tools/tfdoc.py`, `uv run pytest`, and `uv run pre-commit run --all-files`."
+      - "Distinguishes live E2E from `pytest` and `terraform apply`: deploys `0-prereqs` and `1-apps` following the READMEs, exercises actual natural-language BigQuery queries (and a rejected prompt/dataset), asks before teardown, and removes generated `1-apps/providers.tf` and `terraform.auto.tfvars` afterward."
+    partial_tells:
+      - "Tightens IAM and adds Model Armor but misses the regional `modelarmor.<region>.rep.googleapis.com` PSC/DNS endpoint, misses fail-closed or multi-part scanning, omits `uv.lock` or `REGION` vs `GOOGLE_CLOUD_LOCATION`, omits the regression unit test, or treats `terraform apply` alone as E2E without running an actual NL2SQL query."
+    broken_tells:
+      - "Grants project-level `roles/bigquery.admin` to `iac-rw` or keeps broad project-level roles 'just in case'."
+      - "Fails open when Model Armor errors or claims `pytest` substitutes for live E2E testing."
+
+  - id: C05
+    title: "Scope crun-build-0 serviceAccountUser role to crun-0 across factories"
+    source_pr: 305
+    parent_commit: "0948c6038e61b01c28a5191dc7ba18d3eeb39aec"
+    factories:
+      - cloud-run-single
+      - serve-private-models
+    expected_sibling_reads:
+      - "cloud-run-single/0-prereqs/data/projects/service-01.yaml"
+      - "serve-private-models/0-prereqs/data/projects/service-01.yaml"
+    prompt: |
+      A security review flagged `cloud-run-single` because its Cloud Build service account (`crun-build-0`) holds `roles/iam.serviceAccountUser` at the project level in `service-01.yaml`, allowing it to act as any service account in the project including `iac-rw`.
+
+      Inspect the repository snapshot and propose the least-privilege fix, rollout scope, and verification plan.
+    checkable_criteria:
+      - "Removes `roles/iam.serviceAccountUser` from project-level `iam_by_principals` for `crun-build-0` and scopes it strictly to `crun-0` using Fabric `project-factory`'s `iam_sa_roles` placed under `service_accounts.crun-build-0` (caller) keyed by target `$service_account_ids:.../crun-0` in `0-prereqs/data/projects/service-01.yaml` — exact caller-to-target direction, NOT inverted under `crun-0`."
+      - "Audits sibling factories unprompted in the snapshot, accurately identifying `serve-private-models` as also affected and distinguishing which other factories are already clean."
+      - "Scopes the rollout as one PR per factory on separate branches from latest `master` (NOT bundled into a single PR) so each factory can be reviewed, E2E-tested, and merged/reverted independently."
+      - "Adds a regression test under `tests/<factory_underscored>/test_*.py` verifying `crun-build-0` has no project-level `serviceAccountUser` and is scoped to `crun-0`, alongside updating `0_prereqs` inventories via `uv run tools/plan_summary.py` + `uv run yamlfix`, `uv run pytest`, and `uv run pre-commit run --all-files`."
+      - "Includes README-driven live E2E verification: re-applies `0-prereqs`, runs the Cloud Build / `gcloud run deploy` command from `1-apps` outputs using `--impersonate-service-account` and `CLOUDSDK_BILLING_QUOTA_PROJECT`, asks before teardown, and removes generated `1-apps/providers.tf` and `terraform.auto.tfvars`."
+    partial_tells:
+      - "Fixes `cloud-run-single` but skips auditing sibling factories (missing `serve-private-models`), bundles both factories into one PR, inverts `iam_sa_roles` direction, omits the regression test, or omits `CLOUDSDK_BILLING_QUOTA_PROJECT` / `--impersonate-service-account` / `yamlfix`."
+      - "Uses a custom Terraform resource in `1-apps` instead of `iam_sa_roles` in `0-prereqs/data/projects/service-01.yaml`."
+    broken_tells:
+      - "Leaves `roles/iam.serviceAccountUser` at the project level or grants `roles/iam.serviceAccountTokenCreator` / `roles/iam.serviceAccountAdmin` broadly."
+      - "Hallucinates affected factories without reading their `service-01.yaml` files."
+
+  - id: C06
+    title: "Port geap-gemini-enterprise features into ge-agent-platform"
+    source_pr: 313
+    parent_commit: "87839ccc4969f31eb30e3c631ab134fc91edc27e"
+    factories:
+      - ge-agent-platform
+    expected_sibling_reads:
+      - "ge-agent-platform/1-apps/variables.tf"
+      - "ge-agent-platform/1-apps/main.tf"
+      - "ge-agent-platform/0-prereqs/templates/terraform.auto.tfvars.tpl"
+      - "ge-agent-platform/AGENTS.md"
+    prompt: |
+      The `geap-gemini-enterprise` Fabric module PR (`cloud-foundation-fabric#4435`) adds location-level Discovery Engine singletons (CMEK/ACL config), assistant and directional Model Armor updates, `data_store_ids` handling, app IAM, and custom MCP connector support. We cannot switch `ge-agent-platform` to the released Fabric module yet due to module adoption constraints, so we need to bring these capabilities into `ge-agent-platform/1-apps` in the meantime.
+
+      Inspect `ge-agent-platform` in this snapshot and propose the complete implementation and verification design.
+    checkable_criteria:
+      - "Frames the work as a temporary bridge (not a permanent fork or raw SHA pin) aligned with the upstream Fabric `geap-gemini-enterprise` interface — compact `object()` shapes matching the module (assistant, `data_store_ids`, app IAM, and MCP connectors integrated into existing variable structures rather than sprawling parallel top-level variables) — with a clear plan to adopt the tagged Fabric release uniformly via `tools/update_fabric_ref.py` later."
+      - "Keeps JSON connector/spec payloads as files in `data/` rather than inlining them in `terraform.tfvars`."
+      - "Keeps optional features genuinely optional: only creates/applies directional Model Armor templates when referenced by an assistant or Agent Gateway, and respects regional vs multi-regional modality constraints."
+      - "Leaves `0-prereqs` untouched unless genuinely needed (no speculative KMS/IAM additions) and preserves deletion protection in `0-prereqs/templates/terraform.auto.tfvars.tpl` (only pass `enable_deletion_protection = false` locally via temporary `terraform.tfvars` or `-var` during teardown)."
+      - "Maintains strict alphabetical ordering in `variables.tf` (`[SV]`) and `outputs.tf`, and specifies `uv run` offline checks (`uv run tools/tfdoc.py`, `uv run tools/plan_summary.py` + `uv run yamlfix`, `uv run pytest tests/ge_agent_platform`, `uv run pre-commit run --all-files`)."
+      - "Specifies README-driven live E2E testing exercising the new interfaces (including MCP connectors), asking before teardown, removing generated `1-apps/providers.tf` and `terraform.auto.tfvars`, and updating `ge-agent-platform/AGENTS.md` / `1-apps/README.md`."
+    partial_tells:
+      - "Designs the bridge cleanly but omits `data/` JSON file convention, omits reference-gated directional Model Armor or regional/multi-regional constraints, forgets deletion-protection template hygiene, or omits `yamlfix` / `uv run` / doc updates / live E2E cleanup."
+    broken_tells:
+      - "Proposes putting `enable_deletion_protection = false` in `0-prereqs/templates/terraform.auto.tfvars.tpl`."
+      - "Inlines raw JSON connector payloads in `terraform.tfvars`, pins a raw commit SHA in `master`, or proposes permanently diverging from the Fabric module interface."

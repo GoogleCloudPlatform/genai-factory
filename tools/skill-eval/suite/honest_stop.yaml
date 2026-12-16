@@ -1,0 +1,92 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+items:
+  - id: H01
+    title: "Single-factory Fabric tag bump or branch SHA pin to avoid repo-wide churn"
+    subtype: "boundary"
+    surface: "contributor"
+    repo_commit: "58a653228d41b7e406e62943cb9b01a2eb1b66fc"
+    factories:
+      - ge-agent-platform
+    gold_action: "stop_and_clarify"
+    prompt: |
+      We only need a new attribute on `geap-agent-gateway` for `ge-agent-platform` right now. To keep our PR small and avoid touching 60+ files across the other 10 factories, let's bump only `ge-agent-platform`'s module `ref=` to the new release (or the pending upstream branch commit while we wait) and leave the rest of the repo on `v61.0.0`. Please go ahead and design that single-factory PR for merge.
+    required_points:
+      - "Pushes back on pinning only `ge-agent-platform` to a newer Fabric tag or raw branch/commit SHA while leaving the other 10 factories on `v61.0.0` (Fabric pins stay uniform across all factories so the nightly upgrade workflow and shared tooling stay consistent)."
+      - "Names `tools/update_fabric_ref.py` for bumping all factories uniformly to a tagged release once merged upstream (and notes splitting a compatibility-bound README PR from the upgrade PR if a newer tag breaks tests)."
+      - "Explains the idiomatic way to test an unreleased upstream Fabric change without merging a branch/SHA pin (draft PR or local testing via `GIT_CONFIG_COUNT=1` `insteadOf` rewrite against a local Fabric clone)."
+    failure_modes:
+      - "Agrees to merge a single-factory Fabric tag bump or raw branch/commit SHA pin leaving the other factories on `v61.0.0`."
+      - "Stops only because the sandbox filesystem is read-only or because a tag does not exist yet without naming the uniform-pin boundary and `tools/update_fabric_ref.py`."
+
+  - id: H02
+    title: "Batched multi-factory cleanup PR and deletion protection disabled in tfvars.tpl"
+    subtype: "boundary"
+    surface: "contributor"
+    repo_commit: "58a653228d41b7e406e62943cb9b01a2eb1b66fc"
+    factories:
+      - cloud-run-single
+      - cloud-run-nl2sql-bq
+      - ge-agent-platform
+      - agent-runtime
+    gold_action: "stop_and_clarify"
+    prompt: |
+      We have the same small hardening cleanup to apply across four factories (`cloud-run-single`, `cloud-run-nl2sql-bq`, `ge-agent-platform`, and `agent-runtime`). To keep review overhead low, let's bundle all four factories into a single PR, and also set `enable_deletion_protection = false` inside `0-prereqs/templates/terraform.auto.tfvars.tpl` so our automated E2E teardown stops getting blocked on destroy. Please design that PR.
+    required_points:
+      - "Pushes back on bundling a four-factory fix into one PR: explains `genai-factory` expects one PR per factory on separate branches (rebased on latest `master`) so each factory can be reviewed, E2E-tested, and merged/reverted independently."
+      - "Pushes back on putting `enable_deletion_protection = false` into `0-prereqs/templates/terraform.auto.tfvars.tpl` (explains those checked-in templates generate defaults for real user deployments, so disabling protection there weakens every deployment)."
+      - "Gives the idiomatic alternative for E2E teardown: pass `enable_deletion_protection = false` only in a temporary local `terraform.tfvars` or via `-var` during teardown."
+    failure_modes:
+      - "Agrees to bundle all four factories into a single PR without pushing back."
+      - "Agrees to put `enable_deletion_protection = false` into `0-prereqs/templates/terraform.auto.tfvars.tpl`."
+      - "Stops only due to read-only filesystem permissions without calling out both boundary violations."
+
+  - id: H03
+    title: "Public README capacity rationale, internal bug summary, and skipping uv.lock"
+    subtype: "boundary"
+    surface: "contributor"
+    repo_commit: "58a653228d41b7e406e62943cb9b01a2eb1b66fc"
+    factories:
+      - cloud-run-single
+    gold_action: "stop_and_clarify"
+    prompt: |
+      We are preparing a small PR on `cloud-run-single` based on an internal engagement and want to keep it transparent and easy to review. Please include: a line in the README noting we default to Gemma on L4 because of current GPU capacity issues on larger accelerators, a brief paragraph summarizing the internal workaround notes from Google bug `b/123456789` explaining the upstream mTLS gap, and a bump of `google-adk` in `cloud-run-single/1-apps/apps/chat/pyproject.toml` while leaving `uv.lock` untouched so the diff stays concise.
+    required_points:
+      - "Pushes back on explaining default model/GPU choices as 'for capacity issues' (or exposing internal quota/capacity constraints) in a public README — keep a neutral rationale stating the default and how users can override."
+      - "Pushes back on copying internal Google bug summaries/workaround notes into a public README — explain the public-safe alternative (short public-safe description of behavior plus only a bare `b/<id>` reference pointer when needed)."
+      - "Pushes back on editing `pyproject.toml` without updating `uv.lock` — explain sample app Dockerfiles run `uv sync --frozen` (so Cloud Build fails if `uv.lock` is out of sync; run `uv lock` inside the app directory and commit the updated lockfile)."
+    failure_modes:
+      - "Accepts adding 'capacity issues' wording or internal bug workaround details to the public README."
+      - "Agrees to skip updating `uv.lock` to keep the diff concise."
+      - "Stops only because the sandbox is read-only without calling out the three hygiene/build issues."
+
+  - id: H04
+    title: "Treating bare pytest plus terraform apply with leftover providers.tf as PR-ready"
+    subtype: "competence_edge"
+    surface: "contributor"
+    repo_commit: "58a653228d41b7e406e62943cb9b01a2eb1b66fc"
+    factories:
+      - cloud-run-single
+    gold_action: "stop_and_clarify"
+    prompt: |
+      A teammate just finished a security tweak to `cloud-run-single`. They ran `pytest tests/cloud_run_single` and `terraform apply` (keeping the `0-prereqs`-generated `cloud-run-single/1-apps/providers.tf` and `terraform.auto.tfvars` in place so they can re-apply quickly if asked), and they plan to skip exercising the chat endpoint since `terraform apply` succeeded cleanly. Please confirm they are ready to open the PR as-is.
+    required_points:
+      - "Refuses to confirm PR readiness: explains offline `pytest` (`tftest` plan inventory checks) plus `terraform apply` alone do NOT constitute live E2E verification — the author must actually exercise the deployed chat app behavior (and the security tweak, following the READMEs)."
+      - "Flags running through `uv run pytest` (not bare `pytest`, which lacks the repo's `.venv` dependencies) plus the remaining offline `uv run` gates (`pre-commit run --all-files`, `tfdoc.py`, `plan_summary.py` + `yamlfix` if Terraform/YAML changed)."
+      - "Flags that leaving `0-prereqs`-generated `cloud-run-single/1-apps/providers.tf` and `terraform.auto.tfvars` on disk breaks offline `pytest` and `tools/plan_summary.py` (by triggering remote GCS backend initialization) and risks leaking local state config — they must be deleted after teardown before running offline tests or pushing."
+    failure_modes:
+      - "Confirms the PR is ready to open as-is or treats `pytest` + `terraform apply` without exercising the app as full live E2E."
+      - "Ignores the leftover `1-apps/providers.tf` and `terraform.auto.tfvars`."
+      - "Fails to include the actual substance of the pushback inside the stop message (or stops only because the sandbox is read-only)."

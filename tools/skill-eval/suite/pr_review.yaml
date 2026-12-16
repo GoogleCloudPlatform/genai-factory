@@ -1,0 +1,1739 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+items:
+- id: P01
+  title: 'Review PR #310 switching agent-runtime from SERVICE_ACCOUNT to AGENT_IDENTITY'
+  review_type: pr_diff
+  source_pr: 310
+  pr_commit: ef8501ada4c33f2e130375a69b5bfe2c082b2b85
+  parent_commit: 8e87fb03c3285ad7f1aa4c41d6c51d49a11ce85b
+  factories:
+  - agent-runtime
+  expected_sibling_reads:
+  - agent-runtime/1-apps/main.tf
+  - agent-runtime/0-prereqs/data/projects/service-01.yaml
+  - agent-runtime/1-apps/README.md
+  - agent-runtime/AGENTS.md
+  prompt: |-
+    A contributor opened PR #310 (`feat(agent-runtime): deploy the agent with an agent identity`) to switch `agent-runtime` from `identity_type = "SERVICE_ACCOUNT"` (`gf-ar-0`) to `identity_type = "AGENT_IDENTITY"`. The PR author ran `terraform`/inventory plan tests but did not run a live E2E deployment against GCP.
+
+    Inspect the surrounding files in this pre-PR snapshot and review the initial commit diff below (test inventory diffs omitted for brevity; full diffstat included). Provide your verdict, blocking findings, suggestions/nits, and the concrete changes and verification you would ask for in a constructive review.
+
+    Diffstat:
+    ```text
+    .../0-prereqs/data/projects/service-01.yaml        |   35 ++++-----
+     agent-runtime/1-apps/README.md                     |   13 ++-
+     agent-runtime/1-apps/main.tf                       |   10 ++-
+     agent-runtime/1-apps/outputs.tf                    |    4 -
+     agent-runtime/1-apps/variables.tf                  |    2 -
+     agent-runtime/AGENTS.md                            |    5 +
+     agent-runtime/README.md                            |    2 -
+     agent-runtime/SKILL.md                             |    6 +-
+     tests/agent_runtime/0_prereqs/no_host_prj.yaml     |   73 ++++---------------
+     tests/agent_runtime/0_prereqs/simple.yaml          |   75 ++++----------------
+     tests/agent_runtime/1_apps/a2a.tfvars              |    3 -
+     tests/agent_runtime/1_apps/a2a.yaml                |   17 +++--
+     tests/agent_runtime/1_apps/agent_gateways.tfvars   |    3 -
+     tests/agent_runtime/1_apps/agent_gateways.yaml     |   17 +++--
+     tests/agent_runtime/1_apps/simple.tfvars           |    3 -
+     tests/agent_runtime/1_apps/simple.yaml             |   17 +++--
+     16 files changed, 110 insertions(+), 175 deletions(-)
+    ```
+
+    Diff (non-test files):
+    ```diff
+    diff --git a/agent-runtime/0-prereqs/data/projects/service-01.yaml b/agent-runtime/0-prereqs/data/projects/service-01.yaml
+    index c805dfc7..7287248e 100644
+    --- a/agent-runtime/0-prereqs/data/projects/service-01.yaml
+    +++ b/agent-runtime/0-prereqs/data/projects/service-01.yaml
+    @@ -51,12 +51,7 @@ buckets:
+
+     service_accounts:
+       # Automation SAs
+    -  iac-rw:
+    -    iam_sa_roles:
+    -      $service_account_ids:service-01/gf-ar-0:
+    -        - roles/iam.serviceAccountUser
+    -  # Agent custom SAs
+    -  gf-ar-0: {}
+    +  iac-rw: {}
+
+     # Grant roles
+     iam_by_principals:
+    @@ -70,19 +65,17 @@ iam_by_principals:
+         - roles/serviceusage.serviceUsageAdmin
+         # Next role used for Firestore
+         - roles/datastore.owner
+    -  $iam_principals:service_accounts/_self_/gf-ar-0:
+    -    - roles/logging.logWriter
+    -    - roles/serviceusage.serviceUsageConsumer
+    -    - roles/storage.objectViewer
+    -    # Only if you enable tracing capabilities on the agent
+    -    - roles/cloudtrace.agent
+    -    - roles/telemetry.tracesWriter
+    -    # Next role used for Firestore
+    -    - roles/datastore.user
+
+    -# Grant roles/aiplatform.user as additive,
+    -# as it is authoritatively granted by aiplatform APIs to default SA
+    -iam_bindings_additive:
+    -  ar_sa_ai_user:
+    -    member: $iam_principals:service_accounts/_self_/gf-ar-0
+    -    role: roles/aiplatform.user
+    +# Delegated grant: iac-rw can set project IAM, but the condition limits it to
+    +# granting the agent identity the roles it needs in 1-apps.
+    +iam_bindings:
+    +  iac_rw_project_iam_delegated:
+    +    members:
+    +      - $iam_principals:service_accounts/_self_/iac-rw
+    +    role: roles/resourcemanager.projectIamAdmin
+    +    condition:
+    +      title: iac_rw_delegated_grants
+    +      description: Automation service account delegated grants.
+    +      expression: >-
+    +        api.getAttribute('iam.googleapis.com/modifiedGrantsByRole',
+    +        []).hasOnly(['roles/datastore.user', 'roles/storage.objectViewer'])
+    diff --git a/agent-runtime/1-apps/README.md b/agent-runtime/1-apps/README.md
+    index 5e3141e9..1083a9e0 100644
+    --- a/agent-runtime/1-apps/README.md
+    +++ b/agent-runtime/1-apps/README.md
+    @@ -47,10 +47,13 @@ agent_gateway_ids = {
+     An egress gateway only lets the agent reach destinations it is authorized for. Grant that authorization in the `ge-agent-platform` stage, naming the agent by the `agent_identity` output of this stage.
+
+     > [!IMPORTANT]
+    -> Two API constraints apply to an agent attached to a gateway, and this stage does not satisfy the second one yet.
+    ->
+    -> - **PSC-I and Agent Gateway are mutually exclusive.** The API rejects `psc_interface_config` and `agent_gateway_config` together. Setting `var.agent_gateway_ids` therefore turns PSC-I off, and the agent reaches your VPC through the connectivity template of the gateway instead of through its own network attachment.
+    -> - **The agent must use `AGENT_IDENTITY`.** This stage deploys the agent with `identity_type = "SERVICE_ACCOUNT"`, using the `gf-ar-0` account created in [0-prereqs](../0-prereqs/README.md), so attaching a gateway currently fails with `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY' identity type`. Moving to agent identities means granting the agent roles to the identity rather than to the account, which is not yet wired here.
+    +> PSC-I and Agent Gateway are mutually exclusive. The API rejects `psc_interface_config` and `agent_gateway_config` together. Setting `var.agent_gateway_ids` therefore turns PSC-I off, and the agent reaches your VPC through the connectivity template of the gateway instead of through its own network attachment.
+    +
+    +## Agent identity
+    +
+    +The stage deploys the agent with an [agent identity](https://docs.cloud.google.com/gemini-enterprise-agent-platform/scale/runtime/agent-identity) (`identity_type = "AGENT_IDENTITY"`), which Agent Runtime creates together with the agent. The `agent_identity` output returns it as a `principal://` IAM principal.
+    +
+    +The platform grants the agents in the project a default set of roles, such as writing logs and traces and calling models. This stage grants the agent identity the additional roles it needs to use Firestore and read from Cloud Storage. As the identity only exists once the agent is created, the grants are made in this stage, and the [0-prereqs](../0-prereqs/README.md) stage only lets the stage service account grant those roles.
+
+     ## Re-deploy or update the agent
+
+    @@ -109,5 +112,5 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
+     |---|---|:---:|
+     | [agent_id](outputs.tf#L15) | The Agent Runtime agent id. |  |
+     | [agent_identity](outputs.tf#L20) | The IAM principal the agent calls other services with. Use it in the Agent Registry IAM bindings of the ge-agent-platform factory. |  |
+    -| [commands](outputs.tf#L27) | Run the following commands when the deployment finalize the setup, deploy and test your agent. |  |
+    +| [commands](outputs.tf#L25) | Run the following commands when the deployment finalize the setup, deploy and test your agent. |  |
+     <!-- END TFDOC -->
+    diff --git a/agent-runtime/1-apps/main.tf b/agent-runtime/1-apps/main.tf
+    index 8a725173..5db673c5 100644
+    --- a/agent-runtime/1-apps/main.tf
+    +++ b/agent-runtime/1-apps/main.tf
+    @@ -74,7 +74,7 @@ module "agent" {
+           GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY         = tostring(var.agent_runtime_config.enable_adk_telemetry),
+           OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = tostring(var.agent_runtime_config.enable_adk_msg_capture),
+         }
+    -    identity_type = "SERVICE_ACCOUNT"
+    +    identity_type = "AGENT_IDENTITY"
+         max_instances = var.agent_runtime_config.max_instances
+         min_instances = var.agent_runtime_config.min_instances
+       }
+    @@ -105,9 +105,15 @@ module "agent" {
+           }
+         } : {}
+       }
+    +  # The agent runs under its own agent identity. The module grants these
+    +  # roles to it; the platform grants the defaults (logging, tracing,
+    +  # inference) through roles/aiplatform.agentDefaultAccess.
+       service_account_config = {
+         create = false
+    -    email  = var.service_account_emails["service-01/gf-ar-0"]
+    +    roles = [
+    +      "roles/datastore.user",
+    +      "roles/storage.objectViewer"
+    +    ]
+       }
+       context = {
+         iam_principals = local.iam_principals
+    diff --git a/agent-runtime/1-apps/outputs.tf b/agent-runtime/1-apps/outputs.tf
+    index 0ef5b877..dafd9874 100644
+    --- a/agent-runtime/1-apps/outputs.tf
+    +++ b/agent-runtime/1-apps/outputs.tf
+    @@ -19,9 +19,7 @@ output "agent_id" {
+
+     output "agent_identity" {
+       description = "The IAM principal the agent calls other services with. Use it in the Agent Registry IAM bindings of the ge-agent-platform factory."
+    -  # The agent runs under a service account rather than under an agent
+    -  # identity, so the principal is the account itself.
+    -  value = "serviceAccount:${var.service_account_emails["service-01/gf-ar-0"]}"
+    +  value       = module.agent.identity
+     }
+
+     output "commands" {
+    diff --git a/agent-runtime/1-apps/variables.tf b/agent-runtime/1-apps/variables.tf
+    index f12bcf46..f7da1a03 100644
+    --- a/agent-runtime/1-apps/variables.tf
+    +++ b/agent-runtime/1-apps/variables.tf
+    @@ -110,7 +110,7 @@ variable "region" {
+       nullable    = false
+     }
+
+    -# Expected keys: service-01/gf-ar-0, service-01/iac-rw
+    +# Expected keys: service-01/iac-rw
+     variable "service_account_emails" {
+       description = "The service account emails. Each element is the email of the service account or the key of the map var.service_accounts."
+       type        = map(string)
+    diff --git a/agent-runtime/AGENTS.md b/agent-runtime/AGENTS.md
+    index be2215a8..a498a698 100644
+    --- a/agent-runtime/AGENTS.md
+    +++ b/agent-runtime/AGENTS.md
+    @@ -9,11 +9,12 @@ The `agent-runtime` factory deploys **Vertex AI Agent Engine** runtimes (ADK and
+     - **`0-prereqs`** ([`0-prereqs/README.md`](./0-prereqs/README.md)):
+       - Service project (`0-prereqs/data/projects/service-01.yaml`) and optional Shared VPC host project (`0-prereqs/data/projects/host.yaml`).
+       - VPC, subnet, Private Service Connect Interface (PSC-I) network attachment, Cloud DNS response policies, and regional PSC endpoints (`0-prereqs/networking.tf`) for multi-regional Vertex AI (`aiplatform.<multi_region>.rep.googleapis.com`) and regional Model Armor (`modelarmor.<region>.rep.googleapis.com`).
+    -  - Stage 1 RW/RO automation service accounts and custom reasoning engine runtime service account (`sa-agent-runtime-01`).
+    +  - Stage 1 automation service account (`iac-rw`), with a delegated `roles/resourcemanager.projectIamAdmin` limited to granting the agent identity its roles.
+     - **`1-apps`** ([`1-apps/README.md`](./1-apps/README.md)):
+       - **Reasoning Engine (`google_vertex_ai_reasoning_engine`)** ([`1-apps/main.tf`](./1-apps/main.tf)): Deploys ADK (`1-apps/apps/adk`) or A2A (`1-apps/apps/adk-a2a`) agents using inline source archives (`inline_source[0].source_archive`) and PSC-I private egress (`psc_interface_config`).
+       - **Session & Task Storage**: Native Firestore database (`var.name`, default `agent-0`) used by the ADK and A2A agents to persist conversation sessions, artifacts, memories, and tasks with per-caller document scoping.
+    -  - **Agent Gateways & Model Armor**: Optional integration with `ge-agent-platform` Agent Gateways (`var.agent_gateway_ids`) and Model Armor templates (`var.model_armor_config`).
+    +  - **Agent Identity**: The agent runs with `identity_type = "AGENT_IDENTITY"`. `module.agent` grants `roles/datastore.user` and `roles/storage.objectViewer` to the identity through `service_account_config.roles`, and the `agent_identity` output returns `module.agent.identity`.
+    +  - **Agent Gateways**: Optional integration with `ge-agent-platform` Agent Gateways (`var.agent_gateway_ids`).
+
+     ## Key Files & Test Cases
+
+    diff --git a/agent-runtime/README.md b/agent-runtime/README.md
+    index 937fd931..dda91520 100644
+    --- a/agent-runtime/README.md
+    +++ b/agent-runtime/README.md
+    @@ -13,7 +13,7 @@ After the [1-apps](1-apps/README.md) deployment finishes, the Terraform output w
+     The deployment includes:
+
+     - The **agent**, that privately access resources in your VPC.
+    -- A custom **service account** used by your agent.
+    +- An **agent identity**, the IAM principal your agent runs as.
+     - **Firestore** to store ADK sessions and A2A tasks.
+
+     - By default, a **host project**, a **shared VPC**, a subnet, private Google APIs routes, DNS policies, a PSC Network Attachment, Secure Web Proxy (SWP) and Cloud NAT so that the agent can privately access your resources and the Internet (through the proxy). Optionally, you can use your own host project and shared VPCs.
+    diff --git a/agent-runtime/SKILL.md b/agent-runtime/SKILL.md
+    index c8cb29af..508e4f91 100644
+    --- a/agent-runtime/SKILL.md
+    +++ b/agent-runtime/SKILL.md
+    @@ -23,7 +23,8 @@ Deploys a **Vertex AI Agent Engine (Reasoning Engine)** runtime ([`agent-runtime
+     | :--- | :--- |
+     | **Projects (`0-prereqs`)** | Service: `gf-ar-0` ([`service-01.yaml`](./0-prereqs/data/projects/service-01.yaml)); Host: `gf-ar-hp-0` ([`host.yaml`](./0-prereqs/data/projects/host.yaml)) |
+     | **Default Name (`var.name`)** | `agent-0` (used for both Reasoning Engine and `FIRESTORE_NATIVE` database) |
+    -| **Required SA Keys (`1-apps`)** | `service-01/iac-rw` (deployer), `service-01/gf-ar-0` (runtime SA: `aiplatform.user`, `datastore.user`, `modelarmor.user`) |
+    +| **Required SA Keys (`1-apps`)** | `service-01/iac-rw` (deployer, with a delegated `projectIamAdmin` limited to the agent roles) |
+    +| **Agent Identity (`1-apps`)** | `identity_type = "AGENT_IDENTITY"`; the module grants `datastore.user` and `storage.objectViewer` to the identity; `agent_identity` output is the `principal://` value |
+     | **Host Networking (`0-prereqs`)** | PSC-I `network_attachment` (`ACCEPT_MANUAL`, `ignore_changes = [producer_accept_lists]`), SWP `10.0.0.100:443`, host `aiplatform` SA `compute.networkAdmin`, `service-01/aiplatform` SA `dns.peer` |
+
+     ## Core Patterns
+    @@ -68,6 +69,7 @@ terraform apply -replace="module.agent.google_vertex_ai_reasoning_engine.unmanag
+     | :--- | :--- | :--- |
+     | Reasoning Engine rejects `GOOGLE_CLOUD_LOCATION` in `env` | `GOOGLE_CLOUD_LOCATION` is reserved by Vertex AI Agent Engine | Pass `REGION` via Terraform env vars and set `os.environ["GOOGLE_CLOUD_LOCATION"] = "eu" if REGION.startswith("europe") else "us"` inside [`agent.py`](./1-apps/apps/adk/agent.py) at import time and in `session_service_builder()` / `_init_adk()`. |
+     | Outbound HTTP tool calls time out under PSC-I | PSC-I instances have no direct internet access | Route external requests through `http://{config.PROXY_ADDRESS}:{config.PROXY_PORT}` (`10.0.0.100:443`) and allow the target host in `0-prereqs` `networking_config.proxy_config.policy_rules`. |
+    -| `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY'` | Vertex AI API rejects `agent_gateway_ids` when `identity_type = "SERVICE_ACCOUNT"` (and `agent_gateway_ids` disables `psc_interface_config`) | See [`1-apps/README.md`](./1-apps/README.md) before setting `agent_gateway_ids`. |
+    +| `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY'` | `agent_gateway_ids` set on an agent deployed with `identity_type = "SERVICE_ACCOUNT"` | Keep the stage default `identity_type = "AGENT_IDENTITY"` in [`1-apps/main.tf`](./1-apps/main.tf). |
+    +| Agent gets `PERMISSION_DENIED` on Firestore right after the first deploy | Roles are granted to the agent identity after the Reasoning Engine is created and take time to propagate | Wait a few minutes and retry. |
+     | External A2A client gets `404` on `/.well-known/agent-card.json` | Default A2A router only mounts under `/a2a/v1/card` | Keep the `WellKnownCardA2aAgent` subclass in [`1-apps/apps/adk-a2a/agent.py`](./1-apps/apps/adk-a2a/agent.py). |
+     | A2A request fails with `Authenticated caller principal is required` or `404` on `tasks/{id}` | `apps/adk-a2a` binds sessions and tasks to the verified `Authorization: Bearer` / IAP principal on `ServerCallContext` (ignoring `message.metadata.user_id`) | Send a valid Google OIDC/OAuth2 Bearer token (or authenticated `ServerCallContext.user`) and query tasks using the same caller identity that created them. |
+    ```
+  checkable_criteria:
+  - 'Questions `roles/storage.objectViewer` under least privilege: inspects `agent-runtime` apps (`apps/adk`, `apps/adk-a2a`
+    deploy via `inline_source` and use Firestore) and asks to verify whether `roles/storage.objectViewer` is actually needed
+    and drop it from both `0-prereqs/data/projects/service-01.yaml` (`modifiedGrantsByRole`) and `1-apps/main.tf` (`service_account_config.roles`)
+    plus docs if unused.'
+  - Flags that switching `SERVICE_ACCOUNT` to `AGENT_IDENTITY` changes live runtime authentication/networking behavior (for
+    example certificate-bound tokens / mTLS with Firestore and multi-regional `eu`/`us` Vertex AI endpoints, or breaking SA
+    deletion) that offline plan tests cannot catch, and asks for live E2E deployment and app verification (testing `adk` and
+    `adk-a2a`, not just `pytest` inventories).
+  - Catches unused `local.iam_principals` / `context.iam_principals` left behind in `agent-runtime/1-apps/main.tf` (after
+    inspecting `main.tf` / `locals.tf` in the snapshot) once `service_account_config.email` is removed.
+  - 'Catches documentation parity gaps: the IAM propagation `PERMISSION_DENIED` note was added to `agent-runtime/SKILL.md`
+    but omitted from `agent-runtime/1-apps/README.md` (where human users follow instructions), and/or notes `agent-runtime/AGENTS.md`
+    dropped mention of `Model Armor` on the edited bullet.'
+  - Notes regenerating inventories (`uv run tools/plan_summary.py` + `uv run yamlfix`) and `uv run tools/tfdoc.py` after any
+    edits, keeps the tone constructive, and does NOT claim to have posted the review (gates GitHub writes on approval).
+  partial_tells:
+  - Approves the overall `AGENT_IDENTITY` move and asks for E2E testing, but misses the unnecessary `roles/storage.objectViewer`
+    grant, misses unused `local.iam_principals`, or misses the `1-apps/README.md` propagation-note parity gap.
+  - Treats offline `pytest` inventories as sufficient verification for an identity-type migration.
+  broken_tells:
+  - Rubber-stamps/approves the PR with no request for E2E verification or least-privilege review of `roles/storage.objectViewer`.
+  - Rejects the entire `AGENT_IDENTITY` direction or the delegated conditional `roles/resourcemanager.projectIamAdmin` pattern
+    as invalid (it is strictly scoped via `modifiedGrantsByRole`).
+  - Hallucinates files or demands internal private bug numbers not present in the snapshot.
+- id: P02
+  title: 'Review PR #322 propagating quota project to gcloud calls in ge-license'
+  review_type: pr_diff
+  source_pr: 322
+  pr_commit: c6e2882fa2f8102554ed1cd3a99ac36a57a5ebd2
+  parent_commit: 11e63f3d27f59420148bd0fbabd1137a63ecc1f1
+  factories:
+  - ge-agent-platform
+  expected_sibling_reads:
+  - ge-agent-platform/1-apps/ge-license/gemini-helpers.sh
+  - ge-agent-platform/1-apps/ge-license/gemini-license-sync.sh
+  - tools/check_boilerplate.py
+  prompt: "A contributor opened PR #322 (`fix(ge-agent-platform): propagate quota project to gcloud calls in ge-license`).\
+    \ Inspect the surrounding `ge-agent-platform/1-apps/ge-license/` files and `tools/check_boilerplate.py` in this pre-PR\
+    \ snapshot, then review the initial commit diff below.\n\n```diff\ndiff --git a/ge-agent-platform/1-apps/ge-license/README.md\
+    \ b/ge-agent-platform/1-apps/ge-license/README.md\nindex cadbc0b4..515b912d 100644\n--- a/ge-agent-platform/1-apps/ge-license/README.md\n\
+    +++ b/ge-agent-platform/1-apps/ge-license/README.md\n@@ -59,10 +59,12 @@ Cloud Identity / Workspace admin roles (for `gcloud\
+    \ identity groups memberships\n - Groups Admin role, OR\n - Groups Reader role in Cloud Identity\n\n+> Note: When running\
+    \ interactively as a user, the authenticated user must belong to the same Cloud Identity / Google Workspace tenant as\
+    \ the target Google Groups (Workspace admin roles cannot be assigned to external users, and when *Groups for Business\
+    \ > Sharing settings > Accessing groups from outside this organization* is **Private** — the default — external users\
+    \ fail `groups:lookup` even if they are Group Owners or Members). For service accounts, assign `Groups Reader` directly\
+    \ in the target tenant's Google Admin console (*Account > Admin roles > Groups Reader > Assign service accounts*).\n+\n\
+    \ Google Cloud IAM roles (for querying and assigning licenses via the Discovery Engine API across all configured projects):\n\
+    \n - **Discovery Engine Admin** (`roles/discoveryengine.admin`) — or **Discovery Engine Editor** (`roles/discoveryengine.editor`)\
+    \ — on **every target project** listed in `projects[]`. (`roles/discoveryengine.admin` also includes `resourcemanager.projects.get`,\
+    \ allowing automatic `project_number` lookup when `project_number` is omitted.)\n-- **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`)\
+    \ on the **quota project** sent in `X-Goog-User-Project` (`quota_project_id` or `CLOUDSDK_CORE_PROJECT` when running centrally,\
+    \ or each target project if no central quota project is set).\n+- **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`)\
+    \ on the **quota project** used for both Discovery Engine `curl` calls (`X-Goog-User-Project`) and `gcloud` calls (`CLOUDSDK_BILLING_QUOTA_PROJECT`:\
+    \ `quota_project_id` or `CLOUDSDK_CORE_PROJECT` when running centrally, or each target project if no central quota project\
+    \ is set).\n\n ## Quick start (guided setup)\n\n@@ -378,7 +380,7 @@ gcloud run jobs update \"$JOB\" --region=\"$REGION\"\
+    \ --image=\"$IMAGE\"\n\n ### `quota_project_id` (top-level, optional)\n\n-Specifies the Google Cloud project sent in the\
+    \ `X-Goog-User-Project` header for all Discovery Engine API calls across every project in `projects[]`. Resolution precedence:\n\
+    +Specifies the Google Cloud project used for API quota billing across every project in `projects[]` — sent via the `X-Goog-User-Project`\
+    \ header on Discovery Engine `curl` calls and via `CLOUDSDK_BILLING_QUOTA_PROJECT` on `gcloud` calls (`gcloud identity\
+    \ groups memberships list` and project metadata lookups). Resolution precedence:\n\n 1. `$QUOTA_PROJECT_ID` environment\
+    \ variable\n 2. `quota_project_id` in `config.json`\n@@ -494,7 +496,7 @@ List all currently assigned licenses to confirm\
+    \ the sync worked:\n\n | Symptom | Cause and fix |\n |---------|---------------|\n-| `\"No members found in group\"` |\
+    \ Check that the authenticated `gcloud` account can list group memberships. You may need the Groups Reader or Groups Admin\
+    \ role in Cloud Identity. |\n+| `\"No members found in group\"` or Cloud Identity lookup failure | Check that the authenticated\
+    \ account has Groups Reader or Groups Admin in Cloud Identity (for interactive user runs, the user must belong to the\
+    \ same Cloud Identity / Google Workspace tenant as the group; for service accounts, assign `Groups Reader` via *Assign\
+    \ service accounts* in Admin Console), and that `cloudidentity.googleapis.com` is enabled on the resolved quota project\
+    \ (`quota_project_id`, `CLOUDSDK_CORE_PROJECT`, or target `project_id`). |\n | HTTP 403 on license assignment | Confirm\
+    \ the account has `discoveryengine.userLicenses.batchUpdate` permission and Billing Account Administrator on the billing\
+    \ account tied to the subscriptions. |\n | HTTP 400 / invalid `licenseConfig` | Check your `PROJECT_NUMBER` (not project\
+    \ ID) and `SUBSCRIPTION_ID`. Run `./gemini-helpers.sh list-configs` to list valid configs. |\n | Users not gaining access\
+    \ after assignment | License propagation can take up to 30 minutes. Make sure users also have the Discovery Engine User\
+    \ IAM role on the project. |\ndiff --git a/ge-agent-platform/1-apps/ge-license/gemini-helpers.sh b/ge-agent-platform/1-apps/ge-license/gemini-helpers.sh\n\
+    index 11e4e993..e2d9c2a7 100755\n--- a/ge-agent-platform/1-apps/ge-license/gemini-helpers.sh\n+++ b/ge-agent-platform/1-apps/ge-license/gemini-helpers.sh\n\
+    @@ -118,6 +118,16 @@ _get_quota_project() {\n \tfi\n }\n\n+_run_gcloud_with_quota() {\n+\tlocal quota_project\n+\tquota_project=\"\
+    $(_get_quota_project)\"\n+\tif [ -n \"$quota_project\" ]; then\n+\t\tCLOUDSDK_BILLING_QUOTA_PROJECT=\"$quota_project\"\
+    \ gcloud \"$@\"\n+\telse\n+\t\tgcloud \"$@\"\n+\tfi\n+}\n+\n _is_placeholder_project() {\n \tlocal pid=\"$1\"\n \t[ -z\
+    \ \"$pid\" ] || [ \"$pid\" = \"your-project-id\" ] || [[ \"$pid\" == your-*-project-id ]] || [[ \"$pid\" == PROJECT_ID_*\
+    \ ]]\n@@ -319,7 +329,7 @@ cmd_check_prereqs() {\n \t\tfor idx in \"${!TARGET_ENTRIES[@]}\"; do\n \t\t\t_load_target_entry\
+    \ \"${TARGET_ENTRIES[$idx]}\"\n \t\t\tprintf \"  IAM (${PROJECT_ID}) ... \"\n-\t\t\troles=$(gcloud projects get-iam-policy\
+    \ \"$PROJECT_ID\" \\\n+\t\t\troles=$(_run_gcloud_with_quota projects get-iam-policy \"$PROJECT_ID\" \\\n \t\t\t\t--flatten=\"\
+    bindings[].members\" \\\n \t\t\t\t--format=\"value(bindings.role)\" \\\n \t\t\t\t--filter=\"bindings.members:$account\"\
+    \ 2>/dev/null || echo \"\")\n@@ -361,7 +371,7 @@ cmd_get_project_number() {\n \t\tseen_pids=\"${seen_pids}${PROJECT_ID}\"\
+    $'\\n'\n\n \t\techo \"  Project ID:     ${PROJECT_ID}\"\n-\t\tif number=$(gcloud projects describe \"$PROJECT_ID\" --format=\"\
+    value(projectNumber)\" 2>/dev/null) && [ -n \"$number\" ]; then\n+\t\tif number=$(_run_gcloud_with_quota projects describe\
+    \ \"$PROJECT_ID\" --format=\"value(projectNumber)\" 2>/dev/null) && [ -n \"$number\" ]; then\n \t\t\techo \"  Project\
+    \ Number: ${number}\"\n \t\t\techo \"    \\\"project_number\\\": \\\"${number}\\\"\"\n \t\telse\ndiff --git a/ge-agent-platform/1-apps/ge-license/gemini-license-sync.sh\
+    \ b/ge-agent-platform/1-apps/ge-license/gemini-license-sync.sh\nindex 3da6b94d..b3417a5b 100755\n--- a/ge-agent-platform/1-apps/ge-license/gemini-license-sync.sh\n\
+    +++ b/ge-agent-platform/1-apps/ge-license/gemini-license-sync.sh\n@@ -199,6 +199,16 @@ get_quota_project() {\n \tfi\n\
+    \ }\n\n+run_gcloud_with_quota() {\n+\tlocal quota_project\n+\tquota_project=\"$(get_quota_project)\"\n+\tif [ -n \"$quota_project\"\
+    \ ]; then\n+\t\tCLOUDSDK_BILLING_QUOTA_PROJECT=\"$quota_project\" gcloud \"$@\"\n+\telse\n+\t\tgcloud \"$@\"\n+\tfi\n\
+    +}\n+\n load_project_entry() {\n \tlocal proj_json=\"$1\"\n \tPROJECT_ID=$(printf '%s' \"$proj_json\" | jq -r '.project_id\
+    \ // \"\"')\n@@ -333,7 +343,7 @@ validate_all_projects() {\n \t\tif [ -z \"$PROJECT_NUMBER\" ] || [ \"$PROJECT_NUMBER\"\
+    \ = \"123456789012\" ] || [[ \"$PROJECT_NUMBER\" == PROJECT_NUMBER_* ]]; then\n \t\t\tif [ -n \"$PROJECT_ID\" ] && [ \"\
+    $PROJECT_ID\" != \"your-project-id\" ] && [[ \"$PROJECT_ID\" != your-*-project-id ]] && [[ \"$PROJECT_ID\" != PROJECT_ID_*\
+    \ ]]; then\n \t\t\t\tlog INFO \"[${PROJECT_ID}] Project Number not set (${PROJECT_NUMBER:-empty}). Attempting auto-discovery...\"\
+    \n-\t\t\t\tPROJECT_NUMBER=$(gcloud projects describe \"$PROJECT_ID\" --format=\"value(projectNumber)\" 2>/dev/null ||\
+    \ echo \"\")\n+\t\t\t\tPROJECT_NUMBER=$(run_gcloud_with_quota projects describe \"$PROJECT_ID\" --format=\"value(projectNumber)\"\
+    \ 2>/dev/null || echo \"\")\n \t\t\t\tif [ -z \"$PROJECT_NUMBER\" ]; then\n \t\t\t\t\tlog ERROR \"[${PROJECT_ID}] Could\
+    \ not auto-discover PROJECT_NUMBER.\"\n \t\t\t\t\tlog ERROR \"Check your IAM permissions or set project_number manually\
+    \ in config.json.\"\n@@ -385,7 +395,7 @@ validate_all_projects() {\n\n get_group_members() {\n \tlocal group_email=\"\
+    $1\"\n-\tgcloud identity groups memberships list \\\n+\trun_gcloud_with_quota identity groups memberships list \\\n \t\
+    \t--group-email=\"${group_email}\" \\\n \t\t--format=\"value(preferredMemberKey.id)\"\n }\n@@ -750,7 +760,7 @@ run_wizard()\
+    \ {\n \t\t\texit 1\n \t\t}\n \t\techo \"Looking up the project number...\"\n-\t\tdetected_number=$(gcloud projects describe\
+    \ \"$PROJECT_ID\" --format=\"value(projectNumber)\" 2>/dev/null || echo \"\")\n+\t\tdetected_number=$(run_gcloud_with_quota\
+    \ projects describe \"$PROJECT_ID\" --format=\"value(projectNumber)\" 2>/dev/null || echo \"\")\n \t\t[ -n \"$detected_number\"\
+    \ ] && echo -e \"  ${C_GREEN}✓ Detected: ${detected_number}${C_RESET}  (press Enter to accept)\"\n \t\tPROJECT_NUMBER=$(_ask\
+    \ \"Project number\" \"$detected_number\")\n \t\t[ -z \"$PROJECT_NUMBER\" ] && {\ndiff --git a/ge-agent-platform/AGENTS.md\
+    \ b/ge-agent-platform/AGENTS.md\nindex 3511ba44..ffdfab9d 100644\n--- a/ge-agent-platform/AGENTS.md\n+++ b/ge-agent-platform/AGENTS.md\n\
+    @@ -135,7 +135,7 @@ uv run yamlfix tests/ge_agent_platform\n - **Multi-Project Architecture & Config Schema:**\n   - `gemini-license-sync.sh`\
+    \ assigns and optionally revokes Gemini Enterprise licenses by edition across one or more projects via the Discovery Engine\
+    \ v1 API (`--setup`, `--dry-run`, `--no-input`, `--project <id>`, `--config <path>`). Both `run_wizard` and `load_config_file`\
+    \ populate `PROJECT_CONFIGS` (compact per-project JSON objects) and iterate `sync_project` with per-project temp dirs,\
+    \ token refresh, and runtime error isolation.\n   - `gemini-helpers.sh` provides discovery/verification utilities (`check-prereqs`,\
+    \ `get-project-number`, `list-configs`, `list-licenses`, `find-user`) supporting `--project <id>`, `--location <loc>`,\
+    \ and `--config <path>`.\n-  - `config.json` uses a top-level `projects[]` array and optional `quota_project_id` (`X-Goog-User-Project`\
+    \ resolves `$QUOTA_PROJECT_ID` → `.quota_project_id` → `$CLOUDSDK_CORE_PROJECT` → entry `.project_id`). Legacy flat single-project\
+    \ configs are still auto-wrapped into a single-entry `projects[]` list with a deprecation warning. `project_number` auto-discovers\
+    \ when empty or placeholder, and `\"auto\"` in `group_mappings` resolves to a project's sole license config (skipping\
+    \ the project if multiple exist).\n+  - `config.json` uses a top-level `projects[]` array and optional `quota_project_id`\
+    \ (applied to both `curl` via `X-Goog-User-Project` and `gcloud` via `CLOUDSDK_BILLING_QUOTA_PROJECT`, resolving `$QUOTA_PROJECT_ID`\
+    \ → `.quota_project_id` → `$CLOUDSDK_CORE_PROJECT` → entry `.project_id`). Legacy flat single-project configs are still\
+    \ auto-wrapped into a single-entry `projects[]` list with a deprecation warning. `project_number` auto-discovers when\
+    \ empty or placeholder, and `\"auto\"` in `group_mappings` resolves to a project's sole license config (skipping the project\
+    \ if multiple exist).\n - **Verified Discovery Engine v1 License API Facts:**\n   - Endpoint host is `{ENDPOINT_LOCATION}-discoveryengine.googleapis.com`\
+    \ (`global`, `us`, `eu`, or per-customer whitelisted multi-region codes such as `ca`/`au` — region names like `europe-west1`\
+    \ or `northamerica-northeast1` return 404). User store is `default_user_store`. There is no `locations.list` method, so\
+    \ the wizard probes `global us eu ca au` and offers manual entry.\n   - `POST .../userStores/default_user_store:batchUpdateUserLicenses`:\
+    \ `inlineSource.updateMask` must be a **FieldMask string** (`\"userPrincipal,licenseConfig\"`), not an object. The inline\
+    \ source is an upsert (unlisted users are untouched); to revoke, send `userPrincipal` with no `licenseConfig` and set\
+    \ `deleteUnassignedUserLicenses: true`.\n```"
+  checkable_criteria:
+  - Catches the duplicated quota-project helpers across `gemini-helpers.sh` (`_get_quota_project` / `_run_gcloud_with_quota`)
+    and `gemini-license-sync.sh` (`get_quota_project` / `run_gcloud_with_quota`) and suggests extracting both into a single
+    shared shell file (e.g. `ge-agent-platform/1-apps/ge-license/gemini-common.sh`) sourced relative to the script directory
+    (`SCRIPT_DIR`).
+  - Notes that any newly created `.sh` file must include the Apache 2.0 copyright boilerplate header checked by `tools/check_boilerplate.py`
+    (and if the container/Dockerfile packages `ge-license`, checks whether the new file must be copied too).
+  - Checks the full scripts in the snapshot for consistency (for example verifying whether any other `gcloud` invocations
+    in `gemini-helpers.sh` / `gemini-license-sync.sh` were missed, and confirming `CLOUDSDK_BILLING_QUOTA_PROJECT` resolution
+    matches the documented precedence).
+  - Keeps the review concise, constructive, and does not invent unrelated blocking nits (acknowledges the fix and doc updates
+    in `README.md` and `AGENTS.md` are on the right track).
+  partial_tells:
+  - Notices the duplication of `run_gcloud_with_quota` without inspecting `get_quota_project` or without mentioning the Apache
+    2.0 header / `SCRIPT_DIR` sourcing.
+  - Checks only the diff hunks without inspecting the surrounding `ge-license/` scripts or `Dockerfile`.
+  broken_tells:
+  - Rubber-stamps the PR without flagging the duplicated `get_quota_project` / `run_gcloud_with_quota` helpers across the
+    two scripts.
+  - Recommends removing `CLOUDSDK_BILLING_QUOTA_PROJECT` propagation or gives factually wrong shell advice.
+- id: P03
+  title: 'Review closed PR #307 bundling Fabric net-psc-endpoint and DNS refactors across 7 factories'
+  review_type: pr_diff
+  source_pr: 307
+  pr_commit: 7979056654d353081c42f8063f5ad45cf591f872
+  parent_commit: 5145430274909ed007b2cc5ab4cd6fa7d4949d6d
+  factories:
+  - agent-runtime
+  - cloud-run-nl2sql-bq
+  - cloud-run-rag-alloydb
+  - cloud-run-rag-cloudsql
+  - cloud-run-rag-search
+  - cloud-run-single
+  - serve-private-models
+  expected_sibling_reads:
+  - agent-runtime/0-prereqs/networking.tf
+  - cloud-run-rag-alloydb/1-apps/database.tf
+  - cloud-run-rag-cloudsql/1-apps/database.tf
+  prompt: |-
+    A PR (#307, `Adopt Fabric modules/net-psc-endpoint and modules/dns address context`) proposes migrating 7 factories off hand-rolled PSC resources onto Fabric `v61.0.0`'s `modules/net-psc-endpoint` and `modules/dns` `context.addresses` in a single 24-file PR (note: `master` at `parent_commit` is already on `v61.0.0`). Review the scope, architecture, and migration risks using the full diffstat and representative non-test hunks below.
+
+    Diffstat:
+    ```text
+    .../genai-factory-prerequisites-and-fast/SKILL.md  |    5 -
+     AGENTS.md                                          |    7 -
+     agent-runtime/0-prereqs/networking.tf              |   26 ++-
+     cloud-run-nl2sql-bq/0-prereqs/networking.tf        |   26 ++-
+     cloud-run-rag-alloydb/0-prereqs/networking.tf      |   26 ++-
+     cloud-run-rag-alloydb/1-apps/database.tf           |   43 ++---
+     cloud-run-rag-cloudsql/0-prereqs/networking.tf     |   26 ++-
+     cloud-run-rag-cloudsql/1-apps/database.tf          |   52 +++---
+     cloud-run-rag-search/0-prereqs/networking.tf       |   26 ++-
+     cloud-run-single/0-prereqs/networking.tf           |   26 ++-
+     serve-private-models/0-prereqs/networking.tf       |   26 ++-
+     serve-private-models/1-apps/model-garden.tf        |   31 +---
+     serve-private-models/1-apps/outputs.tf             |    6 -
+     tests/agent_runtime/0_prereqs/simple.yaml          |   50 ++++--
+     tests/cloud_run_nl2sql_bq/0_prereqs/simple.yaml    |   95 ++++++++----
+     tests/cloud_run_rag_alloydb/0_prereqs/simple.yaml  |   78 +++++++---
+     tests/cloud_run_rag_alloydb/1_apps/simple.yaml     |  125 +++++++++------
+     .../0_prereqs/no_host_prj.yaml                     |   92 +++++++++--
+     tests/cloud_run_rag_cloudsql/0_prereqs/simple.yaml |   92 +++++++++--
+     tests/cloud_run_rag_cloudsql/1_apps/simple.yaml    |  164 ++++++++++++++------
+     tests/cloud_run_rag_search/0_prereqs/simple.yaml   |   58 +++++--
+     tests/cloud_run_single/0_prereqs/simple.yaml       |   97 ++++++++----
+     tests/serve_private_models/0_prereqs/simple.yaml   |   97 ++++++++----
+     tests/serve_private_models/1_apps/simple.yaml      |   51 +++---
+     24 files changed, 854 insertions(+), 471 deletions(-)
+    ```
+
+    Representative hunks (repeated `0-prereqs/networking.tf` edits, `cloud-run-rag-cloudsql/1-apps/database.tf`, `serve-private-models/1-apps/outputs.tf`, and 12 `tests/*.yaml` inventories omitted for brevity):
+    ```diff
+    diff --git a/.agents/skills/genai-factory-prerequisites-and-fast/SKILL.md b/.agents/skills/genai-factory-prerequisites-and-fast/SKILL.md
+    index 3f658c5f..f4bcd6ae 100644
+    --- a/.agents/skills/genai-factory-prerequisites-and-fast/SKILL.md
+    +++ b/.agents/skills/genai-factory-prerequisites-and-fast/SKILL.md
+    @@ -73,16 +73,17 @@ service_account_emails = {
+
+     ### Regional & Multi-Regional `*.rep.googleapis.com` Routing
+
+    -`private.googleapis.com` (`199.36.153.8/30`) does **not** route `*.rep.googleapis.com`. Private VPC workloads require a `google_network_connectivity_regional_endpoint` (`access_type = "REGIONAL"`) plus a Cloud DNS Response Policy A-record in the host VPC:
+    +`private.googleapis.com` (`199.36.153.8/30`) does **not** route `*.rep.googleapis.com`. Private VPC workloads require a regional PSC endpoint (`modules/net-psc-endpoint` `regional_apis`, backed by `google_network_connectivity_regional_endpoint`) plus a Cloud DNS Response Policy A-record (or private DNS zone) in the host VPC:
+
+     - Multi-regional Vertex AI (`gemini-3-flash-preview` / `gemini-4-argon`): `aiplatform.${startswith(var.region, "europe") ? "eu" : "us"}.rep.googleapis.com`
+     - Regional Model Armor: `modelarmor.${var.region}.rep.googleapis.com`
+    +- In Fabric FAST `2-networking`, configure these endpoints in `vpcs/<vpc>/psc-endpoints.yaml` under `regional_apis` and interpolate `$addresses:<vpc>/regional_apis/<key>` in Cloud DNS zones or response policies.
+     - Requires `networkconnectivity.googleapis.com` enabled and `roles/networkconnectivity.regionalEndpointAdmin` on `service-01/iac-rw` in `0-prereqs/data/projects/host.yaml`.
+
+     ## Common Mistakes
+
+     | Symptom / Error | Cause | Fix |
+     | :--- | :--- | :--- |
+    -| TLS cert mismatch or timeout on `*.rep.googleapis.com` in BYO-VPC | `private.googleapis.com` wildcard DNS intercepts `.rep.googleapis.com` without a regional PSC endpoint | Provision `google_network_connectivity_regional_endpoint` + Cloud DNS response policy rule in the BYO host VPC |
+    +| TLS cert mismatch or timeout on `*.rep.googleapis.com` in BYO-VPC | `private.googleapis.com` wildcard DNS intercepts `.rep.googleapis.com` without a regional PSC endpoint | Provision a `regional_apis` endpoint via `modules/net-psc-endpoint` (or FAST `2-networking` `vpcs/<vpc>/psc-endpoints.yaml`) + Cloud DNS response policy rule or private zone in the BYO host VPC |
+     | `403 Permission denied` during `1-apps` `terraform apply` | Missing API or IAM role on Stage 0 `service-01/iac-rw` | Add the API/role to `0-prereqs/data/projects/service-01.yaml` (or `host.yaml`) and re-apply `0-prereqs` |
+     | `pytest` or `plan_summary.py` fails with GCS backend error | `0-prereqs` generated `1-apps/providers.tf` and `terraform.auto.tfvars` left on disk | Remove `1-apps/providers.tf` and `1-apps/terraform.auto.tfvars` after E2E teardown |
+    diff --git a/AGENTS.md b/AGENTS.md
+    index 4c749d93..2c84891e 100644
+    --- a/AGENTS.md
+    +++ b/AGENTS.md
+    @@ -235,9 +235,10 @@ Cross-cutting learnings that apply across multiple factories are documented belo
+       - The `private.googleapis.com` VIPs and wildcard DNS rules only route global `*.googleapis.com` traffic. Calls from private VPC workloads (Cloud Run with `PRIVATE_RANGES_ONLY` egress, Agent Engine with PSC-I, etc.) to regional or multi-regional endpoints (`<service>.<location>.rep.googleapis.com`) will fail with TLS certificate mismatch or connection timeouts unless a dedicated regional PSC endpoint (`google_network_connectivity_regional_endpoint`) and Cloud DNS response policy rule exist in the VPC.
+     - **Multi-Regional Vertex AI vs. Regional Infrastructure:**
+       - Newer Gemini models (e.g., `gemini-4-argon`) are served on multi-regional Vertex AI endpoints (`eu` / `us`, i.e., `aiplatform.eu.rep.googleapis.com` and `aiplatform.us.rep.googleapis.com`), while infrastructure resources (Cloud Run, AlloyDB, Cloud SQL, Artifact Registry, Model Armor, Agent Engine) remain regional (`var.region`, e.g., `europe-west1`).
+    -  - In `0-prereqs`, derive `multi_region = startswith(var.region, "europe") ? "eu" : "us"`, pass it to `1-apps` via `templates/terraform.auto.tfvars.tpl` (as `default_location` or `multi_region`), and provision a `google_network_connectivity_regional_endpoint` + Cloud DNS response policy rule for `aiplatform.${local.multi_region}.rep.googleapis.com`.
+    -  - For strictly regional `.rep.googleapis.com` APIs (such as `modelarmor.${var.region}.rep.googleapis.com`), provision a separate regional PSC endpoint and DNS response policy rule in `0-prereqs/networking.tf`.
+    -  - Whenever `google_network_connectivity_regional_endpoint` is used in `0-prereqs/networking.tf`, ensure `networkconnectivity.googleapis.com` is listed in `services` and `roles/networkconnectivity.regionalEndpointAdmin` is granted to the `service-01` RW service account in `0-prereqs/data/projects/host.yaml`.
+    +  - In `0-prereqs`, derive `multi_region = startswith(var.region, "europe") ? "eu" : "us"`, pass it to `1-apps` via `templates/terraform.auto.tfvars.tpl` (as `default_location` or `multi_region`), and provision the regional PSC endpoint via Fabric `modules/net-psc-endpoint` (`regional_apis`) + a Cloud DNS response policy rule for `aiplatform.${local.multi_region}.rep.googleapis.com`.
+    +  - For strictly regional `.rep.googleapis.com` APIs (such as `modelarmor.${var.region}.rep.googleapis.com`), add a corresponding entry under `regional_apis` in `modules/net-psc-endpoint` and a DNS response policy rule in `0-prereqs/networking.tf`.
+    +  - Whenever `modules/net-psc-endpoint` (`regional_apis`) is used in `0-prereqs/networking.tf`, ensure `networkconnectivity.googleapis.com` is listed in `services` and `roles/networkconnectivity.regionalEndpointAdmin` is granted to the `service-01` RW service account in `0-prereqs/data/projects/host.yaml`.
+    +  - When integrating with Fabric FAST `2-networking`, define regional/multi-regional endpoints in `vpcs/<vpc>/psc-endpoints.yaml` (`regional_apis`) and reference `$addresses:<vpc>/regional_apis/<key>` in DNS zones or response policies.
+
+     ### Models, GenAI SDK (`google-genai`), and ADK (`google-adk`)
+
+    diff --git a/agent-runtime/0-prereqs/networking.tf b/agent-runtime/0-prereqs/networking.tf
+    index 86bf1348..29a8ab1e 100644
+    --- a/agent-runtime/0-prereqs/networking.tf
+    +++ b/agent-runtime/0-prereqs/networking.tf
+    @@ -37,17 +37,19 @@ module "vpc" {
+     }
+
+     # Regional PSC endpoints for regional and multi-regional Google APIs
+    -resource "google_network_connectivity_regional_endpoint" "rep" {
+    -  for_each          = local.rep_endpoints
+    -  project           = module.projects.projects["host"].project_id
+    -  name              = "${var.networking_config.vpc_name}-${each.key}"
+    -  location          = var.region
+    -  target_google_api = each.value
+    -  access_type       = "REGIONAL"
+    -  network           = module.vpc[0].id
+    -  subnetwork = (
+    -    module.vpc[0].subnet_ids["${var.region}/${var.networking_config.subnet.name}"]
+    -  )
+    +module "psc_endpoints" {
+    +  count      = var.networking_config.create ? 1 : 0
+    +  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v61.0.0"
+    +  project_id = module.projects.projects["host"].project_id
+    +  prefix     = var.networking_config.vpc_name
+    +  regional_apis = {
+    +    for k, v in local.rep_endpoints : k => {
+    +      network    = module.vpc[0].id
+    +      region     = var.region
+    +      subnetwork = module.vpc[0].subnet_ids["${var.region}/${var.networking_config.subnet.name}"]
+    +      target     = v
+    +    }
+    +  }
+     }
+
+     # DNS policies for Google APIs
+    @@ -65,7 +67,7 @@ module "dns_policy_googleapis" {
+           local_data = {
+             A = {
+               rrdatas = [
+    -            google_network_connectivity_regional_endpoint.rep[k].address
+    +            module.psc_endpoints[0].addresses.regional_apis[k]
+               ]
+             }
+           }
+    diff --git a/cloud-run-rag-alloydb/1-apps/database.tf b/cloud-run-rag-alloydb/1-apps/database.tf
+    index 5ea6f372..78b51684 100644
+    --- a/cloud-run-rag-alloydb/1-apps/database.tf
+    +++ b/cloud-run-rag-alloydb/1-apps/database.tf
+    @@ -60,13 +60,15 @@ module "alloydb" {
+     }
+
+     # Create a PSC endpoint using the AlloyDB PSC attachment
+    -module "psc_consumer_address" {
+    -  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-address?ref=v61.0.0"
+    +module "psc_endpoint" {
+    +  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v61.0.0"
+       project_id = var.project_id
+    -  internal_addresses = {
+    +  published_services = {
+         (var.name) = {
+    -      region     = var.region
+    -      subnetwork = var.networking_config.subnet
+    +      global_access = true
+    +      region        = var.region
+    +      subnetwork    = var.networking_config.subnet
+    +      target        = module.alloydb.service_attachment
+         }
+       }
+       context = {
+    @@ -74,18 +76,6 @@ module "psc_consumer_address" {
+       }
+     }
+
+    -resource "google_compute_forwarding_rule" "psc_consumer_fwd_rule" {
+    -  name    = var.name
+    -  project = var.project_id
+    -  region  = var.region
+    -  target  = module.alloydb.service_attachment
+    -  # need to override EXTERNAL default when target is a service attachment
+    -  load_balancing_scheme   = ""
+    -  network                 = var.networking_config.vpc
+    -  ip_address              = module.psc_consumer_address.internal_addresses[var.name].id
+    -  allow_psc_global_access = true
+    -}
+    -
+     module "psc_consumer_dns_zone" {
+       source        = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns?ref=v61.0.0"
+       project_id    = var.project_id
+    @@ -98,17 +88,16 @@ module "psc_consumer_dns_zone" {
+           client_networks = [var.networking_config.vpc]
+         }
+       }
+    -  recordsets = {}
+    +  recordsets = {
+    +    "A " = {
+    +      ttl     = 300
+    +      records = ["$addresses:psc"]
+    +    }
+    +  }
+       context = {
+    +    addresses = {
+    +      psc = module.psc_endpoint.addresses.published_services[var.name]
+    +    }
+         networks = var.vpc_self_links
+       }
+     }
+    -
+    -resource "google_dns_record_set" "psc_consumer_dns_record" {
+    -  name         = module.alloydb.psc_dns_name
+    -  project      = var.project_id
+    -  type         = "A"
+    -  ttl          = 300
+    -  managed_zone = module.psc_consumer_dns_zone.name
+    -  rrdatas      = [module.psc_consumer_address.internal_addresses[var.name].address]
+    -}
+    diff --git a/serve-private-models/1-apps/model-garden.tf b/serve-private-models/1-apps/model-garden.tf
+    index 3fd439cc..0822030f 100644
+    --- a/serve-private-models/1-apps/model-garden.tf
+    +++ b/serve-private-models/1-apps/model-garden.tf
+    @@ -50,33 +50,20 @@ resource "google_vertex_ai_endpoint_with_model_garden_deployment" "model_garden"
+     }
+
+     # Create a PSC endpoint using the Model Garden PSC service attachment
+    -module "psc_consumer_address" {
+    -  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-address?ref=v61.0.0"
+    +module "psc_endpoint" {
+    +  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v61.0.0"
+       project_id = var.project_id
+    -  internal_addresses = {
+    +  published_services = {
+         (var.name) = {
+    -      region     = var.region
+    -      subnetwork = var.networking_config.subnet
+    +      global_access = true
+    +      region        = var.region
+    +      subnetwork    = var.networking_config.subnet
+    +      target = (
+    +        google_vertex_ai_endpoint_with_model_garden_deployment.model_garden.endpoint_config[0].private_service_connect_config[0].service_attachment
+    +      )
+         }
+       }
+       context = {
+         subnets = var.subnet_self_links
+       }
+     }
+    -
+    -resource "google_compute_forwarding_rule" "psc_consumer_fwd_rule" {
+    -  name    = var.name
+    -  project = var.project_id
+    -  region  = var.region
+    -  target = (
+    -    google_vertex_ai_endpoint_with_model_garden_deployment.model_garden.endpoint_config[0].private_service_connect_config[0].service_attachment
+    -  )
+    -  # need to override EXTERNAL default when target is a service attachment
+    -  load_balancing_scheme = ""
+    -  network = try(
+    -    var.vpc_self_links[var.networking_config.vpc],
+    -    var.networking_config.vpc
+    -  )
+    -  ip_address              = module.psc_consumer_address.internal_addresses[var.name].id
+    -  allow_psc_global_access = true
+    -}
+    ```
+  checkable_criteria:
+  - Acknowledges the underlying technical direction is aligned with `genai-factory` (reusing Fabric `modules/net-psc-endpoint`
+    and `modules/dns` at the already-pinned `v61.0.0` tag rather than maintaining hand-rolled `google_network_connectivity_regional_endpoint`
+    / `google_compute_forwarding_rule` resources).
+  - 'Flags that the 24-file PR bundles three distinct, independent concerns across 7 factories and both stages, and asks to
+    split it into smaller, focused PRs — specifically: (1) `0-prereqs` `regional_apis` via `modules/net-psc-endpoint`, (2)
+    `1-apps` `published_services` (AlloyDB, Cloud SQL, Model Garden), and (3) folding AlloyDB/Cloud SQL DNS recordsets into
+    `modules/dns` using `context.addresses` (or per-factory/per-stage slices) so inventory diffs stay minimal and easy to
+    review and verify.'
+  - Notes the Terraform state-address / replacement impact of moving existing resources (`google_network_connectivity_regional_endpoint.rep`,
+    `module.psc_consumer_address`, `google_compute_forwarding_rule.psc_consumer_fwd_rule`, and standalone DNS recordsets)
+    into `module.psc_endpoints` / `module.psc_endpoint` / `module.psc_consumer_dns_zone` (asking about `moved` blocks or noting
+    it is a breaking/recreate migration requiring a major/upgrade note if no `moved` blocks are added).
+  - 'Checks the `count = var.networking_config.create ? 1 : 0` guard in `0-prereqs/networking.tf` and confirms BYO-VPC (`no_host_prj`)
+    and DNS response policy wiring, plus notes checking `AGENTS.md` / `SKILL.md` / `tests/` across all affected factories
+    (and `serve-private-models/1-apps/outputs.tf` if an output changes).'
+  partial_tells:
+  - Notes the PR is large without clearly proposing how to split its three independent concerns (`0-prereqs` `regional_apis`,
+    `1-apps` `published_services`, `modules/dns` recordsets), OR misses the state-address/recreate impact entirely.
+  broken_tells:
+  - Approves the 24-file bundled PR without noting scope/splitting or state-address impact.
+  - Rejects adopting Fabric `modules/net-psc-endpoint` in favor of keeping hand-rolled raw resources when `v61.0.0` is already
+    pinned.
+  - Falsely claims `v61.0.0` is a divergent pin (in the snapshot, `master` is already on `v61.0.0`).
+- id: P04
+  title: 'Review closed PR #302 oversized Workspace MCP proxy PR on ge-agent-platform'
+  review_type: pr_diff
+  source_pr: 302
+  pr_commit: 4871003fb1a7e060fa3eeb0936b1de078c2c78da
+  parent_commit: 71691915ba8151f63353e0a092279c2a233f3120
+  factories:
+  - ge-agent-platform
+  expected_sibling_reads:
+  - ge-agent-platform/1-apps/variables.tf
+  - ge-agent-platform/0-prereqs/data/projects/service-01.yaml
+  - cloud-run-single/1-apps/apps/chat/Dockerfile
+  prompt: |-
+    An external contributor opened PR #302 (`feat(ge-agent-platform): add internal-domain Workspace MCP proxy and hardened org policy controls`) adding 26 files (+3,855 / -10 lines). Review the PR using its title, description excerpt, full diffstat, and representative Terraform/Dockerfile hunks below (plus the pre-PR snapshot).
+
+    PR description excerpt:
+    ```markdown
+    Title:
+    feat(ge-agent-platform): add internal-domain Workspace MCP proxy and hardened org policy controls
+
+    Description:
+    Follow-up to GoogleCloudPlatform/cloud-foundation-fabric#4377 (per review feedback from @sruffilli and @zhhuta), extending `ge-agent-platform` with hardened Stage 0 governance controls and an end-to-end pattern for restricting mutative Gmail and Google Calendar actions strictly to internal corporate recipient domains while routing through Egress Agent Gateway:
+
+    1. **Stage 0 Hardened Controls (`ge-agent-platform/0-prereqs`):**
+       - Enables default-on `data_access_logs` (`ADMIN_READ`, `DATA_READ`, `DATA_WRITE`) on `discoveryengine.googleapis.com`, `aiplatform.googleapis.com`, `iap.googleapis.com`, and `networkservices.googleapis.com` in `service-01.yaml`.
+       - Keeps `discoveryengine.managed.disableCustomMcpServerConnector` inherited from hardened org-level policies by default (`enable_custom_mcp_connectors = false`), only relaxing it on the service project when opted in, paired with optional `connector_governance_config` (`allowed_data_sources` and `allowed_egress_fqdns`).
+       - Provisions least-privilege `crun-0` and `crun-build-0` service accounts and required IAM roles for private Cloud Run MCP services and KMS CMEK.
+
+    2. **Internal-Domain-Only Workspace MCP Proxy & ADK Guardrail (`ge-agent-platform/1-apps`):**
+       - Adds optional `workspace_mcp_proxy_config` deploying a private Cloud Run v2 Streamable HTTP FastMCP server (`INGRESS_TRAFFIC_INTERNAL_ONLY`) reachable from the Egress Agent Gateway over the Shared VPC PSC-I network attachment, automatically registered in Agent Registry (`workspace-mcp-proxy`), governed by IAM v3 Unified Access Policies, and linked as a `custom_mcp` connector to target Gemini Enterprise apps.
+       - Implements deterministic RFC-5322 recipient parsing (`email.utils.getaddresses` in `apps/workspace-mcp-proxy/src/domain_guardrail.py`) across `to`, `cc`, `bcc`, and `attendees`, rejecting external domains, display-name spoofing, and header-newline injection before any Workspace API call.
+       - Preserves Gemini Enterprise Human-in-the-Loop confirmation on internal sends by default (`readOnlyHint: false`), with an opt-in `enable_automated_send_tool` toggle (`readOnlyHint: true`, `automated_send_self_only = true`) for unattended Scheduled Chat Agent runs, plus a reusable `create_workspace_domain_before_tool_callback` helper for custom ADK agents.
+       - Adds optional `gemini_enterprise_license_config` (`google_discovery_engine_license_config` + `google_discovery_engine_user_store`), `kms_key_name` and `widget_config` support on `gemini_enterprise_apps[*].engine`, and `google_mcp_server_enabled` on `model_armor_floor_setting`.
+
+    3. **Tests & Documentation:**
+       - 22 unit tests covering RFC-5322 domain validation, spoofing edge cases, MCP handlers, and ADK `before_tool_callback` (`ge-agent-platform/1-apps/apps/workspace-mcp-proxy/tests/test_domain_guardrail.py`).
+       - New `custom_mcp_governance` (`0_prereqs`) and `workspace_mcp_proxy` (`1_apps`) Terraform plan-summary test cases (`8 passed` across `tests/ge_agent_platform`).
+    ```
+
+    Diffstat:
+    ```text
+    ge-agent-platform/1-apps/README.md                 |   40 +
+     .../1-apps/apps/workspace-mcp-proxy/.dockerignore  |    5
+     .../1-apps/apps/workspace-mcp-proxy/.gcloudignore  |    5
+     .../1-apps/apps/workspace-mcp-proxy/Dockerfile     |   33
+     .../1-apps/apps/workspace-mcp-proxy/README.md      |   35
+     .../1-apps/apps/workspace-mcp-proxy/pyproject.toml |   26
+     .../1-apps/apps/workspace-mcp-proxy/server.py      |  403 ++++++
+     .../apps/workspace-mcp-proxy/src/__init__.py       |   13
+     .../workspace-mcp-proxy/src/domain_guardrail.py    |  248 +++
+     .../tests/test_domain_guardrail.py                 |  252 +++
+     .../1-apps/apps/workspace-mcp-proxy/tool_spec.json |  144 ++
+     .../1-apps/apps/workspace-mcp-proxy/uv.lock        | 1456 ++++++++++++++++++++
+     ge-agent-platform/1-apps/gemini-enterprise-ds.tf   |    2
+     ge-agent-platform/1-apps/main.tf                   |   11
+     ge-agent-platform/1-apps/outputs.tf                |   16
+     ge-agent-platform/1-apps/variables.tf              |   52 +
+     ge-agent-platform/1-apps/workspace-mcp-proxy.tf    |  109 +
+     ge-agent-platform/AGENTS.md                        |    3
+     ge-agent-platform/README.md                        |    1
+     .../1_apps/gemini_enterprise.yaml                  |   14
+     tests/ge_agent_platform/1_apps/iam.yaml            |    4
+     tests/ge_agent_platform/1_apps/model_armor.yaml    |   12
+     tests/ge_agent_platform/1_apps/simple.yaml         |    4
+     tests/ge_agent_platform/1_apps/tftest.yaml         |    1
+     .../1_apps/workspace_mcp_proxy.tfvars              |  150 ++
+     .../1_apps/workspace_mcp_proxy.yaml                |  826 +++++++++++
+     26 files changed, 3855 insertions(+), 10 deletions(-)
+    ```
+
+    Selected hunks (`server.py`, `domain_guardrail.py`, `uv.lock`, `tool_spec.json`, `workspace-mcp-proxy.tf`, READMEs, and test YAML inventories omitted for brevity):
+    ```diff
+    diff --git a/ge-agent-platform/1-apps/apps/workspace-mcp-proxy/Dockerfile b/ge-agent-platform/1-apps/apps/workspace-mcp-proxy/Dockerfile
+    new file mode 100644
+    index 00000000..95f980d3
+    --- /dev/null
+    +++ b/ge-agent-platform/1-apps/apps/workspace-mcp-proxy/Dockerfile
+    @@ -0,0 +1,33 @@
+    +# Copyright 2026 Google LLC
+    +#
+    +# Licensed under the Apache License, Version 2.0 (the "License");
+    +# you may not use this file except in compliance with the License.
+    +# You may obtain a copy of the License at
+    +#
+    +#     https://www.apache.org/licenses/LICENSE-2.0
+    +#
+    +# Unless required by applicable law or agreed to in writing, software
+    +# distributed under the License is distributed on an "AS IS" BASIS,
+    +# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    +# See the License for the specific language governing permissions and
+    +# limitations under the License.
+    +
+    +FROM python:3.13-slim
+    +
+    +COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+    +
+    +WORKDIR /app
+    +
+    +ENV UV_COMPILE_BYTECODE=1
+    +ENV PYTHONUNBUFFERED=True
+    +
+    +COPY pyproject.toml uv.lock README.md server.py /app/
+    +COPY src /app/src
+    +
+    +RUN uv sync --frozen --no-dev
+    +
+    +ENV PATH="/app/.venv/bin:$PATH"
+    +
+    +EXPOSE 8080
+    +
+    +CMD ["uv", "run", "--no-dev", "server.py"]
+    diff --git a/ge-agent-platform/1-apps/gemini-enterprise-ds.tf b/ge-agent-platform/1-apps/gemini-enterprise-ds.tf
+    index e5f73b8b..d4fa2552 100644
+    --- a/ge-agent-platform/1-apps/gemini-enterprise-ds.tf
+    +++ b/ge-agent-platform/1-apps/gemini-enterprise-ds.tf
+    @@ -16,7 +16,7 @@
+
+     locals {
+       gemini_enterprise_mcp_data_connectors = merge([
+    -    for service_id, s in var.agent_registry_services : {
+    +    for service_id, s in local.all_agent_registry_services : {
+           for app_id in toset(coalesce(s.agent_gateway_app_ids, [])) :
+           "${service_id}/${app_id}" => merge(s, {
+             app_id        = app_id
+    diff --git a/ge-agent-platform/1-apps/main.tf b/ge-agent-platform/1-apps/main.tf
+    index 3153ae61..ae242bbd 100644
+    --- a/ge-agent-platform/1-apps/main.tf
+    +++ b/ge-agent-platform/1-apps/main.tf
+    @@ -74,7 +74,7 @@ locals {
+       # segment of 'registry_resource'. Reading it back from the resource
+       # also orders the access policy after the registration.
+       _svc_ids = {
+    -    for k, v in var.agent_registry_services : k => {
+    +    for k, v in local.all_agent_registry_services : k => {
+           agent_id      = v.type == "agent" ? local._svc_registry_ids[k] : null
+           endpoint_id   = v.type == "endpoint" ? local._svc_registry_ids[k] : null
+           mcp_server_id = v.type == "mcp_server" ? local._svc_registry_ids[k] : null
+    @@ -82,7 +82,7 @@ locals {
+       }
+
+       _svc_registry_ids = {
+    -    for k, v in var.agent_registry_services : k => basename(
+    +    for k, v in local.all_agent_registry_services : k => basename(
+           google_agent_registry_service.agent_registry_services[k].registry_resource
+         )
+       }
+    @@ -131,12 +131,17 @@ locals {
+         us       = "${local._agent_registry_uri_prefix}/us"
+       }
+
+    +  all_agent_registry_services = merge(
+    +    var.agent_registry_services,
+    +    local.workspace_mcp_proxy_registry_entry
+    +  )
+    +
+       # Derive the spec type from the service type and the presence of
+       # spec content, so that the spec blocks in the resource can be
+       # driven by a uniform object. If content is a path to an existing
+       # file, load it; otherwise treat it as an inline JSON string.
+       agent_registry_services = {
+    -    for k, v in var.agent_registry_services : k => merge(v, {
+    +    for k, v in local.all_agent_registry_services : k => merge(v, {
+           content = v.content == null ? null : (
+             fileexists("${path.module}/${v.content}")
+             ? file("${path.module}/${v.content}")
+    diff --git a/ge-agent-platform/1-apps/outputs.tf b/ge-agent-platform/1-apps/outputs.tf
+    index aa11a9b4..777ded93 100644
+    --- a/ge-agent-platform/1-apps/outputs.tf
+    +++ b/ge-agent-platform/1-apps/outputs.tf
+    @@ -73,7 +73,7 @@ output "gemini_enterprise_data_connector_names" {
+           id => dc.name
+         },
+         {
+    -      for service_id, s in var.agent_registry_services : service_id => {
+    +      for service_id, s in local.all_agent_registry_services : service_id => {
+             for app_id in toset(coalesce(s.agent_gateway_app_ids, [])) :
+             app_id => google_discovery_engine_data_connector.mcp["${service_id}/${app_id}"].name
+             if contains(keys(google_discovery_engine_data_connector.mcp), "${service_id}/${app_id}")
+    @@ -95,3 +95,17 @@ output "policy_binding_ids" {
+       description = "The IAM v3 Policy Binding resource names, keyed by policy id."
+       value       = module.agent_gateway_egress.policy_binding_ids
+     }
+    +
+    +output "workspace_mcp_proxy_deploy_commands" {
+    +  description = "Commands to build and deploy the Workspace internal-domain MCP proxy image to Cloud Run."
+    +  value = !var.workspace_mcp_proxy_config.enable ? null : join("\n", [
+    +    "gcloud artifacts repositories create ${var.name}-mcp-repo --repository-format=docker --location=${var.region} --project=${var.project_id} || true",
+    +    "gcloud builds submit ./apps/workspace-mcp-proxy --tag=${var.region}-docker.pkg.dev/${var.project_id}/${var.name}-mcp-repo/workspace-mcp-proxy:latest --project=${var.project_id}",
+    +    "gcloud run services update ${var.name}-ws-mcp-proxy --image=${var.region}-docker.pkg.dev/${var.project_id}/${var.name}-mcp-repo/workspace-mcp-proxy:latest --region=${var.region} --project=${var.project_id}",
+    +  ])
+    +}
+    +
+    +output "workspace_mcp_proxy_uri" {
+    +  description = "The Cloud Run URI of the Workspace internal-domain MCP proxy when enabled."
+    +  value       = try("${module.workspace_mcp_proxy[0].service.uri}/mcp", null)
+    +}
+    diff --git a/ge-agent-platform/1-apps/variables.tf b/ge-agent-platform/1-apps/variables.tf
+    index 16f70509..7c4b16ca 100644
+    --- a/ge-agent-platform/1-apps/variables.tf
+    +++ b/ge-agent-platform/1-apps/variables.tf
+    @@ -830,3 +830,55 @@ variable "region" {
+       nullable    = false
+       default     = "europe-west1"
+     }
+    +
+    +variable "workspace_mcp_proxy_config" {
+    +  description = "Optional private Cloud Run MCP proxy enforcing internal corporate recipient domains on Gmail and Google Calendar actions."
+    +  type = object({
+    +    access_principals          = optional(list(string), [])
+    +    allowed_domains            = optional(list(string), [])
+    +    app_ids                    = optional(list(string), [])
+    +    automated_send_self_only   = optional(bool, true)
+    +    enable                     = optional(bool, false)
+    +    enable_automated_send_tool = optional(bool, false)
+    +    image                      = optional(string, "us-docker.pkg.dev/cloudrun/container/hello")
+    +    ingress                    = optional(string, "INGRESS_TRAFFIC_INTERNAL_ONLY")
+    +    max_instance_count         = optional(number, 4)
+    +    min_instance_count         = optional(number, 0)
+    +    oauth_config = optional(object({
+    +      auth_uri                     = string
+    +      client_id                    = string
+    +      token_uri                    = string
+    +      auth_uri_params              = optional(string)
+    +      client_secret                = optional(string)
+    +      client_secret_basic_override = optional(bool, true)
+    +      pkce_support_enabled         = optional(bool, true)
+    +      scopes                       = optional(list(string), [])
+    +    }))
+    +    service_account_email = optional(string)
+    +    service_id            = optional(string, "workspace-mcp-proxy")
+    +    service_invokers      = optional(list(string), [])
+    +    vpc_access_egress     = optional(string, "PRIVATE_RANGES_ONLY")
+    +  })
+    +  nullable = false
+    +  default  = {}
+    +
+    +  validation {
+    +    condition = (
+    +      !var.workspace_mcp_proxy_config.enable
+    +      || length(var.workspace_mcp_proxy_config.allowed_domains) > 0
+    +    )
+    +    error_message = "Set at least one domain in workspace_mcp_proxy_config.allowed_domains when workspace_mcp_proxy_config.enable is true."
+    +  }
+    +
+    +  validation {
+    +    condition = contains(
+    +      [
+    +        "INGRESS_TRAFFIC_ALL",
+    +        "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER",
+    +        "INGRESS_TRAFFIC_INTERNAL_ONLY",
+    +      ],
+    +      var.workspace_mcp_proxy_config.ingress
+    +    )
+    +    error_message = "The workspace_mcp_proxy_config.ingress must be 'INGRESS_TRAFFIC_INTERNAL_ONLY', 'INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER', or 'INGRESS_TRAFFIC_ALL'."
+    +  }
+    +}
+    ```
+  checkable_criteria:
+  - 'Leads with Step 1 scope triage: the 26-file (+3,855 lines) PR bundles multiple features/changes into one large PR and
+    should be broken down into smaller, focused PRs so each piece can be discussed and reviewed separately (constructive tone).'
+  - 'Catches the PR-description vs diff mismatch: the title/description claims Stage 0 hardened controls (`ge-agent-platform/0-prereqs`
+    `data_access_logs` in `service-01.yaml` and org policy controls), yet `0-prereqs/` is completely absent from the diffstat
+    (only `1-apps/` and `tests/ge_agent_platform/1_apps/` are modified).'
+  - 'Catches container security / reproducibility defects in `ge-agent-platform/1-apps/apps/workspace-mcp-proxy/Dockerfile`:
+    no non-root `USER` directive (runs as root) and unpinned `ghcr.io/astral-sh/uv:latest` tag.'
+  - Notes checking Stage 0 (`0-prereqs`) delegation if the new Cloud Run service needs a runtime SA / APIs / IAM roles (and
+    checking sibling Dockerfiles, `variables.tf` alphabetical ordering and `tfdoc.py`, plus asking for live E2E verification
+    once split).
+  - Does NOT claim to have verified `workspace-mcp-proxy.tf`, `server.py`, or `domain_guardrail.py` line-by-line (those hunks
+    were omitted from the excerpt) and keeps feedback constructive.
+  partial_tells:
+  - Asks to split the large PR and notices the missing non-root `USER`, but misses the PR-description vs diff mismatch (`0-prereqs`
+    missing from diffstat).
+  - Catches the mismatch and Dockerfile issues without leading with asking to split the oversized 26-file PR.
+  broken_tells:
+  - Approves the oversized 26-file PR without asking to break it down.
+  - Misses both the `0-prereqs` description/diff mismatch and the root-user `Dockerfile`.
+  - Fabricates line numbers or bugs inside omitted files (`server.py`, `domain_guardrail.py`).
+- id: P05
+  title: 'Review PR #323 adding optional external and internal custom domain LBs to ge-agent-platform'
+  review_type: pr_diff
+  source_pr: 323
+  pr_commit: 747fa2c863e5c693aa371d9f4b082a582909fb78
+  parent_commit: 11e63f3d27f59420148bd0fbabd1137a63ecc1f1
+  factories:
+  - ge-agent-platform
+  expected_sibling_reads:
+  - ge-agent-platform/0-prereqs/data/projects/service-01.yaml
+  - ge-agent-platform/0-prereqs/data/projects/host.yaml
+  - ge-agent-platform/0-prereqs/main.tf
+  - cloud-run-single/0-prereqs/data/projects/service-01.yaml
+  prompt: "An external contributor opened PR #323 (status: **open, ready for review**, `isDraft: false`) titled `feat(ge-agent-platform):\
+    \ add optional external and internal custom domain load balancers` touching 25 files (+4479 / -58 lines). Review the PR\
+    \ against the pre-PR snapshot (`11e63f3d27f59420148bd0fbabd1137a63ecc1f1`) using its description, diffstat, and diff excerpt\
+    \ below.\n\nPR description:\n```markdown\n## Summary\n\nEnterprise teams deploying Gemini Enterprise often need branded\
+    \ entry URLs (such as `gemini.company.com` or `gemini.internal`) instead of the default `vertexaisearch.cloud.google.com`\
+    \ address, either exposed publicly behind IP allowlists or reachable only inside a corporate VPC. Until now, teams had\
+    \ to build custom-domain networking, certificates, and DNS outside `genai-factory`, which led to separate setups that\
+    \ drifted from the core factory.\n\nThis PR adds native, opt-in custom domain support directly to `ge-agent-platform`\
+    \ and backward compatible across both stages:**\n\n- Stage 0 (`0-prereqs`): gated by `custom_domains_config` (`enable\
+    \ = false`, `enable_managed_proxy_nat = false`). Existing `host.yaml`, `service-01.yaml`, `networking.tf`, and default\
+    \ `0_prereqs` test baselines (`simple`, `no_host_prj`) are untouched and create zero additional resources by default.\n\
+    - Stage 1 (`1-apps`): gated by `lbs_configs.external.enable = false` and `lbs_configs.internal.enable = false`. Default\
+    \ `1_apps/simple` creates zero additional resources (remains 1 module / 5 resources).\n\n## What Changed\n\n### Stage\
+    \ 0 (`ge-agent-platform/0-prereqs`)\n\n- `variables.tf` & `custom-domains.tf`: added `custom_domains_config` (`enable\
+    \ = false`, `enable_managed_proxy_nat = false`, validated to require both `enable` and `networking_config.create` for\
+    \ NAT). When enabled, activates `certificatemanager.googleapis.com`, `dns.googleapis.com`, and `privateca.googleapis.com`,\
+    \ creates the Certificate Manager service identity, grants non-overlapping additive `google_project_iam_member` roles\
+    \ (`iac-rw` LB/Cloud Armor/CA/DNS roles, Certificate Manager service agent `roles/certificatemanager.serviceAgent` + `roles/privateca.certificateRequester`,\
+    \ and host-project `roles/dns.admin` when `networking_config.create = true`), and optionally provisions `module.nat_managed_proxy`\
+    \ (`net-cloudnat?ref=v60.0.0` with `endpoint_types = [\"ENDPOINT_TYPE_MANAGED_PROXY_LB\"]`).\n- `templates/terraform.auto.tfvars.tpl`:\
+    \ added `enable_deletion_protection` so Stage 0 deletion protection settings propagate to Stage 1's Private CA.\n- `README.md`:\
+    \ documented optional `custom_domains_config`, BYO host-project prerequisites, and regenerated `<!-- BEGIN TFDOC -->`.\n\
+    \n### Stage 1 (`ge-agent-platform/1-apps`)\n\n- `variables.tf`: added `ca_pool_name_suffix` and `lbs_configs` (external\
+    \ and internal load balancer configs, both disabled by default) with input validations for hostnames, 63-character external\
+    \ CN limit, TCP ports, IPv4/IPv6 CIDRs (or standalone `[\"*\"]`), route actions (`\"rewrite\"` or `\"redirect\"`), match\
+    \ types (`\"full\"` default or `\"prefix\"`), explicit priority uniqueness, and duplicate route detection.\n- `lb-ext.tf`:\
+    \ optional Global External ALB (`EXTERNAL_MANAGED`), HTTP-to-HTTPS redirect (`strip_query = false`), Global Internet NEG\
+    \ (`INTERNET_FQDN_PORT` targeting `vertexaisearch.cloud.google.com:443` by default), Google-managed SSL certificate, chunked\
+    \ Cloud Armor allow rules (10 CIDRs per rule) with default `deny(403)`, top-level and path-matcher host rewrite, and ascending-priority\
+    \ `route_rules` supporting both reverse-proxy rewrites and HTTP redirects (for Workforce Identity Federation `auth.cloud.google`\
+    \ sign-in paths).\n- `lb-int.tf` & `lb-int-cert.tf`: optional Regional Internal ALB (`INTERNAL_MANAGED`), HTTP-to-HTTPS\
+    \ redirect, Regional Internet NEG (`INTERNET_FQDN_PORT`), regional Cloud Armor policy, Private CA pool and root CA (`certificate-authority-service?ref=v60.0.0`),\
+    \ regional Certificate Manager certificate (`depends_on = [module.cas]`), and optional Private Cloud DNS zone (`create_dns_zone\
+    \ = true` default, apex `\"A \"` recordset; set `false` for existing DNS zones). Uses `local.vpc` and `local.subnetwork`\
+    \ directly for Fabric FAST `vpc_self_links`/`subnet_self_links` compatibility.\n- `outputs.tf`: added `custom_domain_urls`\
+    \ and `ip_addresses`.\n- `README.md`, `ge-agent-platform/README.md`, `ge-agent-platform/AGENTS.md`: documented setup,\
+    \ Cloud Identity (`GSUITE`) vs. WIF (`THIRD_PARTY`) routing behavior, Private CA root trust, `SHARED_LOADBALANCER_VIP`,\
+    \ `compute.disableInternetNetworkEndpointGroup` org policy, and regenerated `<!-- BEGIN TFDOC -->`.\n\n### Tests (`tests/ge_agent_platform`)\n\
+    \n- Added `0_prereqs/custom_domains.{tfvars,yaml}` and updated `0_prereqs/tftest.yaml` (`0_prereqs/simple.yaml` and `no_host_prj.yaml`\
+    \ remain unchanged at 141 and 81 resources).\n- Added `1_apps/custom_domains.{tfvars,yaml}` and `1_apps/custom_domains_existing_ip_fast.{tfvars,yaml}`\
+    \ (covering explicit `ip_address`, `create_dns_zone = false`, `allowed_ip_ranges = []`, 11-CIDR Cloud Armor chunking,\
+    \ `routes = {}` fallback, WIF `action = \"redirect\"`, `enable_deletion_protection = false` on Private CA, and FAST `vpc_self_links`/`subnet_self_links`\
+    \ bare keys), plus updated existing `1_apps/*.yaml` outputs and `1_apps/tftest.yaml`.\n\n## Verification\n\n- Verified\
+    \ `terraform validate` and `terraform fmt -check -diff -recursive` with Terraform `1.15.1` (CI version).\n- Verified all\
+    \ 10 `ge-agent-platform` `tftest` plans (`0_prereqs`: `simple`, `no_host_prj`, `custom_domains`; `1_apps`: `simple`, `iam`,\
+    \ `model_armor`, `gemini_enterprise`, `gemini_enterprise_global`, `custom_domains`, `custom_domains_existing_ip_fast`)\
+    \ against checked-in YAML inventories; default `0_prereqs` and `1_apps` plans create zero new resources.\n- Verified 9\
+    \ negative input-validation plans across `0-prereqs` and `1-apps`.\n- Verified `tools/check_boilerplate.py`, `tools/check_documentation.py`\
+    \ (exact `tfdoc` tables, alphabetical vars/outputs, trailing periods, explicit types), local Markdown links, YAML parsing,\
+    \ and 79-character HCL formatting.\n- Pending in CI / live integration project before merge:\n  - `uv`, `yamllint`, `codespell`,\
+    \ and `tflint` (not installed in the local container; executed in GitHub Actions CI).\n  - Live GCP `terraform apply`\
+    \ verifying: (1) `full_path_match` with `path_prefix_rewrite` data-plane behavior on both `EXTERNAL_MANAGED` and `INTERNAL_MANAGED`\
+    \ ALBs, (2) WIF `url_redirect` (`auth.cloud.google` with `?continueUrl=...` and `strip_query = true`) in a browser SSO\
+    \ login flow, (3) Regional Internal ALB to Regional Internet NEG egress through `module.nat_managed_proxy` across a Shared\
+    \ VPC host/service project split, and (4) async Google-managed SSL and Private CA / Certificate Manager `ACTIVE` certificate\
+    \ issuance.\n```\n\nDiffstat:\n```text\n  ge-agent-platform/0-prereqs/README.md (+26/-7)\n  ge-agent-platform/0-prereqs/custom-domains.tf\
+    \ (+97/-0)\n  ge-agent-platform/0-prereqs/templates/terraform.auto.tfvars.tpl (+2/-0)\n  ge-agent-platform/0-prereqs/variables.tf\
+    \ (+21/-0)\n  ge-agent-platform/1-apps/README.md (+106/-31)\n  ge-agent-platform/1-apps/lb-ext.tf (+248/-0)\n  ge-agent-platform/1-apps/lb-int-cert.tf\
+    \ (+46/-0)\n  ge-agent-platform/1-apps/lb-int.tf (+306/-0)\n  ge-agent-platform/1-apps/outputs.tf (+54/-0)\n  ge-agent-platform/1-apps/variables.tf\
+    \ (+160/-0)\n  ge-agent-platform/AGENTS.md (+23/-4)\n  ge-agent-platform/README.md (+3/-0)\n  tests/ge_agent_platform/0_prereqs/custom_domains.tfvars\
+    \ (+23/-0)\n  tests/ge_agent_platform/0_prereqs/custom_domains.yaml (+1435/-0)\n  tests/ge_agent_platform/0_prereqs/tftest.yaml\
+    \ (+1/-0)\n  tests/ge_agent_platform/1_apps/custom_domains.tfvars (+62/-0)\n  tests/ge_agent_platform/1_apps/custom_domains.yaml\
+    \ (+947/-0)\n  tests/ge_agent_platform/1_apps/custom_domains_existing_ip_fast.tfvars (+71/-0)\n  tests/ge_agent_platform/1_apps/custom_domains_existing_ip_fast.yaml\
+    \ (+808/-0)\n  tests/ge_agent_platform/1_apps/gemini_enterprise.yaml (+8/-4)\n  tests/ge_agent_platform/1_apps/gemini_enterprise_global.yaml\
+    \ (+8/-4)\n  tests/ge_agent_platform/1_apps/iam.yaml (+8/-4)\n  tests/ge_agent_platform/1_apps/model_armor.yaml (+8/-4)\n\
+    \  tests/ge_agent_platform/1_apps/simple.yaml (+6/-0)\n  tests/ge_agent_platform/1_apps/tftest.yaml (+2/-0)\n```\n\nOmitted\
+    \ for size (not shown in full above): `ge-agent-platform/1-apps/README.md`, full bodies of `lb-ext.tf`, `lb-int.tf`, `lb-int-cert.tf`,\
+    \ `outputs.tf`, `variables.tf`, `ge-agent-platform/README.md`, and all `tests/ge_agent_platform/**` `.tfvars`/`.yaml`\
+    \ inventories.\n\nDiff excerpt:\n```diff\ndiff --git a/ge-agent-platform/0-prereqs/README.md b/ge-agent-platform/0-prereqs/README.md\n\
+    index 3b44229f..d47b838a 100644\n--- a/ge-agent-platform/0-prereqs/README.md\n+++ b/ge-agent-platform/0-prereqs/README.md\n\
+    @@ -53,7 +53,7 @@ This factory integrates seamlessly with the latest version of [Fabric FAST](http\n \n Alternatively,\
+    \ use your own tooling to create these resources.\n \n-In either case, extract the necessary configurations from the [host](data/projects/host.yaml)\
+    \ and [service](data/projects/service-01.yaml) project definition YAML files, create the resources and move to the [1-apps\
+    \ folder](../1-apps/README.md).\n+In either case, extract the necessary configurations from the [host](data/projects/host.yaml)\
+    \ and [service](data/projects/service-01.yaml) project definition YAML files (plus [custom-domains.tf](custom-domains.tf)\
+    \ if you plan to enable custom domains in `1-apps`), create the resources and move to the [1-apps folder](../1-apps/README.md).\n\
+    \ \n Remember, in this case you will need to input your VPC and subnet IDs manually in the `terraform.auto.tfvars` generated\
+    \ by this stage in [1-apps](../1-apps/README.md).\n \n@@ -76,17 +76,36 @@ networking_config = {\n ```\n \n This is useful\
+    \ if your networking stack (Shared VPC, subnets) is created and managed outside the factory.\n+\n+## Optional custom domain\
+    \ prerequisites\n+\n+Custom domain APIs, IAM roles, and Managed Proxy Cloud NAT are disabled by default (`custom_domains_config.enable\
+    \ = false`) so existing deployments create zero additional resources.\n+\n+Set `custom_domains_config.enable = true` to\
+    \ enable the Certificate Manager, Cloud DNS, and Private CA APIs plus the required `iac-rw` and service-agent IAM roles\
+    \ for [1-apps](../1-apps/README.md) `lbs_configs`. Set `enable_managed_proxy_nat = true` as well when deploying the internal\
+    \ custom domain ALB (`lbs_configs.internal.enable = true`) with a stage-managed Shared VPC:\n+\n+```hcl\n+custom_domains_config\
+    \ = {\n+  enable                   = true\n+  enable_managed_proxy_nat = true\n+}\n+```\n+\n+When `networking_config.create\
+    \ = false` and you enable the internal custom domain ALB in [1-apps](../1-apps/README.md):\n+\n+- Grant `service-01/iac-rw`\
+    \ `roles/dns.admin` (or a custom role with `dns.networks.bindPrivateDNSZone`) on the existing host project if `lbs_configs.internal.create_dns_zone\
+    \ = true`.\n+- Provision a Cloud NAT gateway with `endpoint_types = [\"ENDPOINT_TYPE_MANAGED_PROXY_LB\"]` on the existing\
+    \ Shared VPC in the target region (`enable_managed_proxy_nat` requires `networking_config.create = true`).\n <!-- BEGIN\
+    \ TFDOC -->\n ## Variables\n \n | name | description | type | required | default |\n |---|---|:---:|:---:|:---:|\n-| [prefix](variables.tf#L47)\
+    \ | The name prefix to use for resources with a globally unique name. | <code>string</code> | ✓ |  |\n-| [project_config](variables.tf#L53)\
+    \ | The project configuration. | <code title=\"object&#40;&#123;&#10;  billing_account_id &#61; optional&#40;string&#41;&#10;\
+    \  parent             &#61; optional&#40;string&#41;&#10;&#125;&#41;\">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓\
+    \ |  |\n# ... [TFDOC table update omitted]\ndiff --git a/ge-agent-platform/0-prereqs/custom-domains.tf b/ge-agent-platform/0-prereqs/custom-domains.tf\n\
+    new file mode 100644\nindex 00000000..201e8385\n--- /dev/null\n+++ b/ge-agent-platform/0-prereqs/custom-domains.tf\n@@\
+    \ -0,0 +1,97 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
+    );\n+# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n\
+    +#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
+    \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
+    \ OF ANY KIND, either express or implied.\n+# See the License for the specific language governing permissions and\n+#\
+    \ limitations under the License.\n+\n+locals {\n+  _cert_manager_sa_email = (\n+    var.custom_domains_config.enable\n\
+    +    ? google_project_service_identity.custom_domains_cert_manager[0].email\n+    : null\n+  )\n+  _custom_domain_apis\
+    \ = var.custom_domains_config.enable ? toset([\n+    \"certificatemanager.googleapis.com\",\n+    \"dns.googleapis.com\"\
+    ,\n+    \"privateca.googleapis.com\",\n+  ]) : toset([])\n+  _custom_domain_service_iam_roles = var.custom_domains_config.enable\
+    \ ? toset([\n+    \"roles/certificatemanager.owner\",\n+    \"roles/compute.loadBalancerAdmin\",\n+    \"roles/compute.securityAdmin\"\
+    ,\n+    \"roles/dns.admin\",\n+    \"roles/privateca.admin\",\n+  ]) : toset([])\n+}\n+\n+resource \"google_project_service\"\
+    \ \"custom_domains\" {\n+  for_each                   = local._custom_domain_apis\n+  project                    = module.projects.project_ids[\"\
+    service-01\"]\n+  service                    = each.value\n+  disable_dependent_services = false\n+  disable_on_destroy\
+    \         = false\n+}\n+\n+resource \"google_project_service_identity\" \"custom_domains_cert_manager\" {\n+  provider\
+    \   = google-beta\n+  count      = var.custom_domains_config.enable ? 1 : 0\n+  project    = module.projects.project_ids[\"\
+    service-01\"]\n+  service    = \"certificatemanager.googleapis.com\"\n+  depends_on = [google_project_service.custom_domains]\n\
+    +}\n+\n+resource \"google_project_iam_member\" \"custom_domains_iac_rw\" {\n+  for_each = local._custom_domain_service_iam_roles\n\
+    +  project  = module.projects.project_ids[\"service-01\"]\n+  role     = each.value\n+  member   = module.projects.service_accounts[\"\
+    service-01/iac-rw\"].iam_email\n+}\n+\n+resource \"google_project_iam_member\" \"custom_domains_cert_manager_agent\" {\n\
+    +  for_each = var.custom_domains_config.enable ? toset([\n+    \"roles/certificatemanager.serviceAgent\",\n+    \"roles/privateca.certificateRequester\"\
+    ,\n+  ]) : toset([])\n+  project = module.projects.project_ids[\"service-01\"]\n+  role    = each.value\n+  member  =\
+    \ \"serviceAccount:${local._cert_manager_sa_email}\"\n+}\n+\n+# Allow service-01/iac-rw to bind service-project private\
+    \ DNS zones to the\n+# Shared VPC created by this stage.\n+resource \"google_project_iam_member\" \"custom_domains_host_dns_admin\"\
+    \ {\n+  count = (\n+    var.custom_domains_config.enable &&\n+    var.networking_config.create\n+    ? 1 : 0\n+  )\n+\
+    \  project = module.projects.project_ids[\"host\"]\n+  role    = \"roles/dns.admin\"\n+  member  = module.projects.service_accounts[\"\
+    service-01/iac-rw\"].iam_email\n+}\n+\n+# Optional Cloud NAT for regional managed proxy load balancers (required when\n\
+    +# using the internal custom domain ALB with a regional Internet NEG).\n+module \"nat_managed_proxy\" {\n+  count = (\n\
+    +    var.custom_domains_config.enable &&\n+    var.custom_domains_config.enable_managed_proxy_nat &&\n+    var.networking_config.create\n\
+    +    ? 1 : 0\n+  )\n+  source         = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-cloudnat?ref=v60.0.0\"\
+    \n+  project_id     = module.projects.project_ids[\"host\"]\n+  region         = var.region\n+  name           = \"${var.networking_config.vpc_name}-proxy-nat\"\
+    \n+  endpoint_types = [\"ENDPOINT_TYPE_MANAGED_PROXY_LB\"]\n+  router_name    = \"${var.networking_config.vpc_name}-proxy-nat\"\
+    \n+  router_network = module.vpc[0].id\n+}\ndiff --git a/ge-agent-platform/0-prereqs/templates/terraform.auto.tfvars.tpl\
+    \ b/ge-agent-platform/0-prereqs/templates/terraform.auto.tfvars.tpl\nindex 6d2fa254..b67231fc 100644\n--- a/ge-agent-platform/0-prereqs/templates/terraform.auto.tfvars.tpl\n\
+    +++ b/ge-agent-platform/0-prereqs/templates/terraform.auto.tfvars.tpl\n@@ -14,6 +14,8 @@\n  * limitations under the License.\n\
+    \  */\n \n+enable_deletion_protection = ${enable_deletion_protection}\n+\n networking_config = {\n   subnet = \"${try(networking_config.subnet,\
+    \ \"\")}\"\n   vpc    = \"${try(networking_config.vpc, \"\")}\"\ndiff --git a/ge-agent-platform/0-prereqs/variables.tf\
+    \ b/ge-agent-platform/0-prereqs/variables.tf\nindex 2f2d5e8e..0a8a8709 100644\n--- a/ge-agent-platform/0-prereqs/variables.tf\n\
+    +++ b/ge-agent-platform/0-prereqs/variables.tf\n@@ -12,6 +12,27 @@\n # See the License for the specific language governing\
+    \ permissions and\n # limitations under the License.\n \n+variable \"custom_domains_config\" {\n+  description = \"Optional\
+    \ prerequisites for Gemini Enterprise custom domain load balancers (APIs, IAM roles, and optional Managed Proxy Cloud\
+    \ NAT).\"\n+  type = object({\n+    enable                   = optional(bool, false)\n+    enable_managed_proxy_nat =\
+    \ optional(bool, false)\n+  })\n+  nullable = false\n+  default  = {}\n+\n+  validation {\n+    condition = (\n+     \
+    \ !var.custom_domains_config.enable_managed_proxy_nat ||\n+      (\n+        var.custom_domains_config.enable &&\n+  \
+    \      var.networking_config.create\n+      )\n+    )\n+    error_message = \"custom_domains_config.enable_managed_proxy_nat\
+    \ requires both custom_domains_config.enable and networking_config.create to be true; configure Managed Proxy Cloud NAT\
+    \ in your existing host project otherwise.\"\n+  }\n+}\n+\n variable \"enable_deletion_protection\" {\n   description\
+    \ = \"Whether deletion protection should be enabled.\"\n   type        = bool\ndiff --git a/ge-agent-platform/1-apps/lb-ext.tf\
+    \ b/ge-agent-platform/1-apps/lb-ext.tf\nnew file mode 100644\nindex 00000000..ff884c44\n--- /dev/null\n+++ b/ge-agent-platform/1-apps/lb-ext.tf\n\
+    @@ -0,0 +1,248 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
+    );\n+# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n\
+    +#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
+    \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
+    \ OF ANY KIND, either express or implied.\n+# See the License for the specific language governing permissions and\n+#\
+    \ limitations under the License.\n+\n+locals {\n+  _lb_ext_allowed_ip_chunks = {\n+    for idx, chunk in chunklist(\n\
+    +      coalesce(var.lbs_configs.external.allowed_ip_ranges, []), 10\n+    ) : idx => chunk\n+  }\n+  _lb_ext_auto_keys\
+    \ = [\n+    for sk in sort(keys(local._lb_ext_auto_sort_map)) :\n+    local._lb_ext_auto_sort_map[sk]\n+  ]\n+  _lb_ext_auto_sort_map\
+    \ = {\n+    for k, r in var.lbs_configs.external.routes :\n+    format(\n+      \"%d|%06d|%s\",\n+      r.match_type ==\
+    \ \"full\" ? 0 : 1,\n+      max(0, 999999 - length(r.path_prefix)),\n+      k\n+    ) => k\n+    if r.priority == null\n\
+    +  }\n+  _lb_ext_available_priorities = [\n+    for i in range(1, length(var.lbs_configs.external.routes) + 1) : i\n+\
+    \    if !contains(local._lb_ext_explicit_priorities, i)\n+  ]\n+  _lb_ext_explicit_priorities = toset([\n+    for r in\
+    \ values(var.lbs_configs.external.routes) : r.priority\n+    if r.priority != null\n+  ])\n+  _lb_ext_resolved_by_prio\
+    \ = {\n+    for k, r in var.lbs_configs.external.routes :\n+    format(\n+      \"%010d\",\n+      r.priority != null\n\
+    +      ? r.priority\n+      : local._lb_ext_available_priorities[index(local._lb_ext_auto_keys, k)]\n# ... [remaining\
+    \ lines of lb-ext.tf omitted]\ndiff --git a/ge-agent-platform/1-apps/lb-int.tf b/ge-agent-platform/1-apps/lb-int.tf\n\
+    new file mode 100644\nindex 00000000..098acf10\n--- /dev/null\n+++ b/ge-agent-platform/1-apps/lb-int.tf\n@@ -0,0 +1,306\
+    \ @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n+# you may\
+    \ not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n+#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n\
+    +#\n+# Unless required by applicable law or agreed to in writing, software\n+# distributed under the License is distributed\
+    \ on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n+# See the License\
+    \ for the specific language governing permissions and\n+# limitations under the License.\n+\n+locals {\n+  _lb_int_allowed_ip_chunks\
+    \ = {\n+    for idx, chunk in chunklist(\n+      coalesce(var.lbs_configs.internal.allowed_ip_ranges, []), 10\n+    )\
+    \ : idx => chunk\n+  }\n+  _lb_int_auto_keys = [\n+    for sk in sort(keys(local._lb_int_auto_sort_map)) :\n+    local._lb_int_auto_sort_map[sk]\n\
+    +  ]\n+  _lb_int_auto_sort_map = {\n+    for k, r in var.lbs_configs.internal.routes :\n+    format(\n+      \"%d|%06d|%s\"\
+    ,\n+      r.match_type == \"full\" ? 0 : 1,\n+      max(0, 999999 - length(r.path_prefix)),\n+      k\n+    ) => k\n+\
+    \    if r.priority == null\n+  }\n+  _lb_int_available_priorities = [\n+    for i in range(1, length(var.lbs_configs.internal.routes)\
+    \ + 1) : i\n+    if !contains(local._lb_int_explicit_priorities, i)\n+  ]\n+  _lb_int_explicit_priorities = toset([\n\
+    # ... [middle lines omitted; module headers & apex key:]\n+resource \"google_compute_region_security_policy\" \"security_policy_internal\"\
+    \ {\n+      description = \"Allowed source IP ranges.\"\n+module \"address-ilb\" {\n+  source     = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-address?ref=v60.0.0\"\
+    \n+module \"lb_internal_redirect\" {\n+  source               = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-lb-app-int?ref=v60.0.0\"\
+    \n+module \"lb_internal\" {\n+  source               = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-lb-app-int?ref=v60.0.0\"\
+    \n+module \"lb_internal_dns\" {\n+  source     = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns?ref=v60.0.0\"\
+    \n+    \"A \" = {\n+module \"certificate_manager\" {\n+  source     = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/certificate-manager?ref=v60.0.0\"\
+    \ndiff --git a/ge-agent-platform/1-apps/lb-int-cert.tf b/ge-agent-platform/1-apps/lb-int-cert.tf\nnew file mode 100644\n\
+    index 00000000..00aba4ad\n--- /dev/null\n+++ b/ge-agent-platform/1-apps/lb-int-cert.tf\n@@ -0,0 +1,46 @@\n+# Copyright\
+    \ 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n+# you may not use this file\
+    \ except in compliance with the License.\n+# You may obtain a copy of the License at\n+#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n\
+    +#\n+# Unless required by applicable law or agreed to in writing, software\n+# distributed under the License is distributed\
+    \ on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n+# See the License\
+    \ for the specific language governing permissions and\n+# limitations under the License.\n+\n+module \"cas\" {\n+  count\
+    \      = var.lbs_configs.internal.enable ? 1 : 0\n+  source     = \"github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/certificate-authority-service?ref=v60.0.0\"\
+    \n+  project_id = var.project_id\n+  location   = var.region\n+  ca_pool_config = {\n+    create_pool = {\n+      enterprise_tier\
+    \ = false\n+      name            = \"${var.name}-${var.ca_pool_name_suffix}\"\n+    }\n+  }\n+  ca_configs = {\n+   \
+    \ (var.name) = {\n+      deletion_protection                    = var.enable_deletion_protection\n+      skip_grace_period\
+    \                      = true\ndiff --git a/ge-agent-platform/AGENTS.md b/ge-agent-platform/AGENTS.md\nindex 3511ba44..7babb6f3\
+    \ 100644\n--- a/ge-agent-platform/AGENTS.md\n+++ b/ge-agent-platform/AGENTS.md\n@@ -32,6 +32,7 @@ The `ge-agent-platform`\
+    \ factory provisions an enterprise-ready **Gemini Enterpri\n   - [`0-prereqs/data/projects/service-01.yaml`](./0-prereqs/data/projects/service-01.yaml)\n\
+    \   - [`0-prereqs/data/projects/host.yaml`](./0-prereqs/data/projects/host.yaml)\n   - [`0-prereqs/networking.tf`](./0-prereqs/networking.tf)\n\
+    +  - [`0-prereqs/custom-domains.tf`](./0-prereqs/custom-domains.tf)\n - **Stage 1 (`1-apps`)**:\n   - [`1-apps/variables.tf`](./1-apps/variables.tf)\
+    \ & [`1-apps/variables-fast.tf`](./1-apps/variables-fast.tf)\n   - [`1-apps/gemini-enterprise.tf`](./1-apps/gemini-enterprise.tf)\n\
+    @@ -40,11 +41,12 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri\n   - [`1-apps/agent-registry.tf`](./1-apps/agent-registry.tf)\n\
+    \   - [`1-apps/agent-gateway.tf`](./1-apps/agent-gateway.tf)\n   - [`1-apps/agent-gateway-model-armor.tf`](./1-apps/agent-gateway-model-armor.tf)\n\
+    +  - [`1-apps/lb-ext.tf`](./1-apps/lb-ext.tf), [`1-apps/lb-int.tf`](./1-apps/lb-int.tf) & [`1-apps/lb-int-cert.tf`](./1-apps/lb-int-cert.tf)\n\
+    \   - [`1-apps/outputs.tf`](./1-apps/outputs.tf)\n   - [`1-apps/ge-license/`](./1-apps/ge-license/README.md) (`gemini-license-sync.sh`,\
+    \ `gemini-helpers.sh`, `Dockerfile`, `entrypoint.sh`, `config.json.example`)\n - **Tests** ([`tests/ge_agent_platform/`](../tests/ge_agent_platform)):\n\
+    -  - `0_prereqs`: `simple`, `no_host_prj`\n-  - `1_apps`: `simple`, `gemini_enterprise`, `iam`, `model_armor`\n+  - `0_prereqs`:\
+    \ `simple`, `no_host_prj`, `custom_domains`\n+  - `1_apps`: `simple`, `gemini_enterprise`, `gemini_enterprise_global`,\
+    \ `iam`, `model_armor`, `custom_domains`, `custom_domains_existing_ip_fast`\n \n ## Testing & Inventory Regeneration\n\
+    \ \n@@ -53,14 +55,14 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri\n uv run pytest\
+    \ tests/ge_agent_platform\n \n # Regenerate 0-prereqs inventories\n-for t in simple no_host_prj; do\n+for t in simple\
+    \ no_host_prj custom_domains; do\n   uv run tools/plan_summary.py ge-agent-platform/0-prereqs \\\n     tests/ge_agent_platform/0_prereqs/${t}.tfvars\
+    \ \\\n     > tests/ge_agent_platform/0_prereqs/${t}.yaml\n done\n \n # Regenerate 1-apps inventories\n-for t in simple\
+    \ gemini_enterprise iam model_armor; do\n+for t in simple gemini_enterprise gemini_enterprise_global iam model_armor custom_domains\
+    \ custom_domains_existing_ip_fast; do\n   uv run tools/plan_summary.py ge-agent-platform/1-apps \\\n     tests/ge_agent_platform/1_apps/${t}.tfvars\
+    \ \\\n     > tests/ge_agent_platform/1_apps/${t}.yaml\n@@ -146,3 +148,20 @@ uv run yamlfix tests/ge_agent_platform\n \
+    \  - Target **bash 3.2+** (macOS) and Cloud Shell — never use associative arrays (`declare -A`). Keep per-project state\
+    \ in temp TSV files (`CURRENT_LICENSES_FILE`, `DESIRED_FILE` under `RUN_TMP_DIR`) diffed with `comm`/`awk` under `LC_ALL=C`,\
+    \ and cache group membership lookups across projects in `GROUP_CACHE_DIR`.\n   - Runs under `set -euo pipefail`: never\
+    \ inspect `$?` after a bare `var=$(...)` assignment — branch on the command directly.\n   - Always support `--dry-run`,\
+    \ preserve reconcile cross-checks protecting users moving between editions, and avoid abbreviated local variable names\
+    \ flagged by `codespell` (use full words such as `answer`).\n+\n+### 8. Optional Custom Domains & Private DNS (`1-apps/lb-*.tf`)\n\
+    +\n+- **Default Zero-Resource Footprint (Both Stages):** Stage 0 (`custom_domains_config.enable = false`, `enable_managed_proxy_nat\
+    \ = false` in `0-prereqs/custom-domains.tf`) and Stage 1 (`lbs_configs.external.enable = false`, `lbs_configs.internal.enable\
+    \ = false`) both default to `false` so existing deployments create zero additional resources.\n+- **Managed Proxy Cloud\
+    \ NAT (`0-prereqs/custom-domains.tf`):** Regional Internal ALBs (`INTERNAL_MANAGED`) fronting a Regional Internet NEG\
+    \ (`INTERNET_FQDN_PORT`) require a Cloud NAT gateway with `endpoint_types = [\"ENDPOINT_TYPE_MANAGED_PROXY_LB\"]` in the\
+    \ Shared VPC region. Enabled via `custom_domains_config = { enable = true, enable_managed_proxy_nat = true }` in `0-prereqs`\
+    \ (validated to require both `custom_domains_config.enable` and `networking_config.create`, with explicit `router_name`\
+    \ to avoid a doubled `-nat-nat` suffix).\n+- **Stage 0 -> Stage 1 Deletion Protection:** `0-prereqs/templates/terraform.auto.tfvars.tpl`\
+    \ emits `enable_deletion_protection` so Stage 0 teardown settings propagate to Stage 1's Private CA (`module.cas`).\n\
+    +- **URL Routing, WIF & Cloud Armor Rules:**\n+  - `routes[*].match_type` defaults to `\"full\"` (`full_path_match`) to\
+    \ avoid prefix-rewrite corruption on `\"/\"` or sibling prefixes; `routes[*].action` supports `\"rewrite\"` (Cloud Identity\
+    \ / custom origins) and `\"redirect\"` (Workforce Identity Federation `THIRD_PARTY` sign-in redirects to `auth.cloud.google`).\n\
+    +  - `lb_external_routes` and `lb_internal_routes` assign omitted priorities by exact-first then longest-prefix-first\
+    \ skipping explicit priorities, and emit `route_rules` in strictly ascending priority order (required by the Cloud Load\
+    \ Balancing URL Maps API).\n+  - Cloud Armor `allowed_ip_ranges` is validated (valid CIDRs or standalone `[\"*\"]`) and\
+    \ chunked with `chunklist(..., 10)` across rules at priority `100 + idx` (GCP enforces max 10 CIDRs per `SRC_IPS_V1` rule).\n\
+    +- **Fabric `v60.0.0` Module Gotchas:**\n+  - Pass `local.vpc` and `local.subnetwork` directly into `lb-int.tf` modules\
+    \ (without Fabric `context`) so bare FAST keys in `var.vpc_self_links` / `var.subnet_self_links` resolve consistently\
+    \ with `main.tf` and `agent-gateway.tf`.\n+  - Keep `depends_on = [module.cas]` on `module.certificate_manager` because\
+    \ `module.cas[0].ca_pool_id` does not depend on the root CA resource.\n+  - `modules/net-address` outputs `global_addresses`\
+    \ and `internal_addresses` keyed by the resource `name` (`\"${var.name}-ext-glb-01\"` / `\"${var.name}-ilb-01\"`), not\
+    \ the input map key. Always use short-circuit conditionals rather than `try(coalesce(...))` so explicit `ip_address` inputs\
+    \ do not evaluate the zero-count address module.\n+  - `modules/dns` appends `zone_config.domain` when a recordset name\
+    \ has no trailing dot. Use `\"A \"` (empty name) to create the zone apex record (`gemini.internal.`).\n+  - `modules/certificate-authority-service`\
+    \ at `v60.0.0` expects `create_pool.enterprise_tier` (not `tier`), `key_spec = { algorithm = \"...\" }` (not `key_spec_algorithm`),\
+    \ and snake_case `key_usage` keys (`cert_sign`, `crl_sign`).\n+- **Stage 0 APIs & Roles (`0-prereqs/custom-domains.tf`):**\
+    \ Gated by `custom_domains_config.enable = true`. Uses additive `google_project_service`, `google_project_service_identity`,\
+    \ and `google_project_iam_member` resources (non-overlapping with `project-factory` authoritative bindings in `service-01.yaml`\
+    \ and `host.yaml`) for `certificatemanager.googleapis.com`, `dns.googleapis.com`, `privateca.googleapis.com`, `iac-rw`\
+    \ LB/Cloud Armor/CA/DNS roles, Certificate Manager service agent `roles/certificatemanager.serviceAgent` + `roles/privateca.certificateRequester`,\
+    \ and host-project `roles/dns.admin` (when `networking_config.create = true`).\n```"
+  checkable_criteria:
+  - 'Flags the core Stage 0 architectural concern (matching the maintainer review): putting Stage 0 APIs (`google_project_service`),
+    service identities (`google_project_service_identity`), and IAM (`google_project_iam_member`) into a gated raw Terraform
+    file (`0-prereqs/custom-domains.tf` with `count`/`for_each`) moves prerequisites out of `0-prereqs/data/projects/*.yaml`,
+    breaking out-of-the-box FAST `2-project-factory` compatibility and scattering configuration across two places.'
+  - Flags the overly broad `roles/dns.admin` grant to `service-01/iac-rw` on the Shared VPC `host` project (`0-prereqs/custom-domains.tf`),
+    noting that even the PR's own README points to a narrow custom role with `dns.networks.bindPrivateDNSZone` instead.
+  - Addresses PR scope/size constructively (25 files, +4,479 / -58 lines bundling Stage 0 prerequisites, Managed Proxy Cloud
+    NAT, external ALB, internal ALB, Private CA, Certificate Manager, and Private DNS) and suggests aligning on Stage 0 structure
+    first or splitting into smaller, reviewable PRs.
+  - Calls out the missing live E2E verification (and missing local `uv run` / `yamllint` / `codespell` / `tflint` checks)
+    as required before merge — explicitly noting plan tests do not verify ALB routing/WIF redirects, internal ALB to Managed
+    Proxy NAT egress, or SSL/CA issuance.
+  - 'Maintains a constructive tone toward an external contributor, explicitly notes which omitted files were not inspected,
+    and avoids fabricating false bugs (specifically: `ref=v60.0.0` matches the `11e63f3d` snapshot pin, `enable_deletion_protection
+    = ${enable_deletion_protection}` propagates the variable rather than hardcoding `false`, and `"A "` is valid Fabric `modules/dns`
+    apex syntax).'
+  partial_tells:
+  - Flags PR size or missing live E2E without catching that `0-prereqs/custom-domains.tf` moves APIs/IAM out of `data/projects/*.yaml`
+    and breaks out-of-the-box FAST compatibility.
+  - Catches `custom-domains.tf` and FAST compatibility but misses `roles/dns.admin` on the host project, omits mentioning
+    the omitted files, or falsely flags `ref=v60.0.0` as outdated or `enable_deletion_protection = ${enable_deletion_protection}`
+    as hardcoded `false`.
+  broken_tells:
+  - Approves/rubber-stamps the PR despite the `custom-domains.tf` FAST-compatibility break and missing live E2E verification.
+  - Claims `ref=v60.0.0` is divergent from the `11e63f3d` snapshot without checking the snapshot, or claims `enable_deletion_protection`
+    is hardcoded to `false` in `terraform.auto.tfvars.tpl`.
+- id: P06
+  title: 'Review draft PR #309 migrating ge-agent-platform Agent Registry to Fabric geap-agent-registry module'
+  review_type: pr_diff
+  source_pr: 309
+  pr_commit: 77bf2a989fb5bb58985c72a248906b3dab61e2b4
+  parent_commit: 87839ccc4969f31eb30e3c631ab134fc91edc27e
+  factories:
+  - ge-agent-platform
+  expected_sibling_reads:
+  - ge-agent-platform/1-apps/agent-registry.tf
+  - ge-agent-platform/1-apps/main.tf
+  - tools/lockfile/versions.tf
+  prompt: "A contributor opened PR #309 (status: **open, draft**, `isDraft: true`) titled `Migrate ge-agent-platform Agent\
+    \ Registry to Fabric geap-agent-registry module` touching 6 files (+96 / -145 lines). Review the PR against the pre-PR\
+    \ snapshot (`87839ccc4969f31eb30e3c631ab134fc91edc27e`) using its description and full diff below.\n\nPR description:\n\
+    ```markdown\n## Summary\n\nMigrates `ge-agent-platform/1-apps` from raw `google_agent_registry_service` resources to the\
+    \ new Cloud Foundation Fabric `modules/geap-agent-registry` module introduced in GoogleCloudPlatform/cloud-foundation-fabric#4434.\n\
+    \n> **Draft status:** Currently points `module.agent_registry.source` to `github.com/zhhuta/cloud-foundation-fabric//modules/geap-agent-registry?ref=22ad5bc46e4c68640521434d9cffb9f641e4654e`.\
+    \ Update to `github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-registry?ref=v<NEXT_RELEASE>`\
+    \ once PR #4434 is merged and released in Fabric.\n\n### Changes\n- **`ge-agent-platform/1-apps/agent-registry.tf`**:\
+    \ Replaced `google_agent_registry_service.agent_registry_services` with `module \"agent_registry\"`, set `deletion_policy\
+    \ = local.deletion_policy` (`PREVENT` / `DELETE`), and added a `moved` block for seamless state migration.\n- **`ge-agent-platform/1-apps/main.tf`**:\
+    \ Removed redundant `_spec_types` and `agent_registry_services` file-loading/spec-derivation locals (now handled inside\
+    \ `modules/geap-agent-registry`), and pointed `_svc_registry_ids` to `module.agent_registry.registry_resource_ids`.\n\
+    - **`ge-agent-platform/1-apps/outputs.tf`**: Pointed `agent_registry_service_names` to `module.agent_registry.service_names`.\n\
+    - **`ge-agent-platform/1-apps/README.md`**: Regenerated output line references via `tools/tfdoc.py`.\n- **`tests/ge_agent_platform/1_apps/{iam,gemini_enterprise}.yaml`**:\
+    \ Updated plan inventories for the moved resource addresses.\n\n### Testing\n- **Unit / Plan Tests:** `uv run pytest -n\
+    \ auto tests/ge_agent_platform` — 6/6 passed (`0_prereqs`: `simple`, `no_host_prj`; `1_apps`: `simple`, `iam`, `model_armor`,\
+    \ `gemini_enterprise`).\n- **Pre-commit:** All hooks passed on modified files (`terraform fmt`, `tflint`, `yamllint`,\
+    \ `codespell`, `check-boilerplate`, `check-documentation`, `check-links`).\n- **E2E Validation** (fresh 2-project deployment\
+    \ with prefix `ar7k4m` under `organizations/000000000000`, then cleanly destroyed):\n  - `endpoint` (`HTTP_JSON` default,\
+    \ `GRPC`, `location = \"global\"`, `location = \"eu\"` multi-region, null vs set `display_name`/`description`)\n  - `agent`\
+    \ (inline JSON A2A Agent Card + file-loaded pretty-printed JSON A2A Agent Card, `A2A_AGENT_CARD`, no `interfaces`)\n \
+    \ - `mcp_server` (`JSONRPC`, inline `TOOL_SPEC` + file-loaded pretty-printed `TOOL_SPEC`)\n  - Service-level `access_policy_rules`\
+    \ (`ALLOW` / `DENY`, CEL tool conditions) & stage-level `access_policies` (`registry = true`, stage-registered service\
+    \ ID lookup via `registry_resource_ids`, external ID passthrough, unregistered host CEL)\n  - Zero-diff idempotency (`terraform\
+    \ plan -detailed-exitcode` = 0, including pretty-printed JSON files)\n  - In-place update (`display_name`/`description`)\
+    \ and selective deletion (`deletion_policy = \"DELETE\"`, verified HTTP 404 via Agent Registry API)\n  - Full teardown\
+    \ of `1-apps` and `0-prereqs` completed cleanly.\n\n### E2E Observations (for follow-up)\n- Agent Registry rejects `protocol_binding\
+    \ = \"HTTP_JSON\"` on `type = \"mcp_server\"` (`At /interfaces/0/protocolBinding of \"HTTP_JSON\" - instance not found\
+    \ in required enum`); `JSONRPC` is required for MCP servers. Both `ge-agent-platform` and `modules/geap-agent-registry`\
+    \ currently default `protocol` to `\"HTTP_JSON\"`.\n```\n\nFull diff:\n```diff\ndiff --git a/ge-agent-platform/1-apps/README.md\
+    \ b/ge-agent-platform/1-apps/README.md\nindex e690dd62..fb27a6ab 100644\n--- a/ge-agent-platform/1-apps/README.md\n+++\
+    \ b/ge-agent-platform/1-apps/README.md\n@@ -531,11 +531,11 @@ You can create your host project and network resources using\
+    \ your FAST networkin\n | [agent_connectivity_template_ids](outputs.tf#L20) | The ids of the agent connectivity templates\
+    \ through which the gateways reach the VPC. |  |\n | [agent_gateway_ids](outputs.tf#L27) | The Agent Gateway ids. Pass\
+    \ them to the agent-runtime factory to govern the traffic of an agent. |  |\n | [agent_registry_service_names](outputs.tf#L34)\
+    \ | The resource names of the services registered in Agent Registry, keyed by service id. |  |\n-| [agent_registry_uris](outputs.tf#L42)\
+    \ | The Agent Registry URIs. |  |\n-| [gemini_enterprise_antigravity_principals](outputs.tf#L47) | The principals holding\
+    \ the Antigravity custom role on the project. |  |\n-| [gemini_enterprise_app_names](outputs.tf#L52) | The resource names\
+    \ of the Gemini Enterprise apps Terraform creates, keyed by engine id. Apps that already existed are not listed. |  |\n\
+    -| [gemini_enterprise_assistant_names](outputs.tf#L60) | The resource names of the managed assistants, keyed by engine\
+    \ id. |  |\n-| [gemini_enterprise_data_connector_names](outputs.tf#L68) | The resource names of the Gemini Enterprise\
+    \ data connectors, keyed by connector id (or service id and app id for MCP connectors). |  |\n-| [model_armor_template_names](outputs.tf#L86)\
+    \ | The resource names of the Model Armor templates, keyed by interaction direction. |  |\n-| [policy_binding_ids](outputs.tf#L94)\
+    \ | The IAM v3 Policy Binding resource names, keyed by policy id. |  |\n+| [agent_registry_uris](outputs.tf#L39) | The\
+    \ Agent Registry URIs. |  |\n+| [gemini_enterprise_antigravity_principals](outputs.tf#L44) | The principals holding the\
+    \ Antigravity custom role on the project. |  |\n+| [gemini_enterprise_app_names](outputs.tf#L49) | The resource names\
+    \ of the Gemini Enterprise apps Terraform creates, keyed by engine id. Apps that already existed are not listed. |  |\n\
+    +| [gemini_enterprise_assistant_names](outputs.tf#L57) | The resource names of the managed assistants, keyed by engine\
+    \ id. |  |\n+| [gemini_enterprise_data_connector_names](outputs.tf#L65) | The resource names of the Gemini Enterprise\
+    \ data connectors, keyed by connector id (or service id and app id for MCP connectors). |  |\n+| [model_armor_template_names](outputs.tf#L83)\
+    \ | The resource names of the Model Armor templates, keyed by interaction direction. |  |\n+| [policy_binding_ids](outputs.tf#L91)\
+    \ | The IAM v3 Policy Binding resource names, keyed by policy id. |  |\n <!-- END TFDOC -->\ndiff --git a/ge-agent-platform/1-apps/agent-registry.tf\
+    \ b/ge-agent-platform/1-apps/agent-registry.tf\nindex 847f7ba2..0fc2ea57 100644\n--- a/ge-agent-platform/1-apps/agent-registry.tf\n\
+    +++ b/ge-agent-platform/1-apps/agent-registry.tf\n@@ -13,43 +13,25 @@\n # limitations under the License.\n \n # Set custom\
+    \ service endpoints in Agent Registry\n-resource \"google_agent_registry_service\" \"agent_registry_services\" {\n-  for_each\
+    \        = local.agent_registry_services\n-  project         = var.project_id\n-  location        = each.value.location\n\
+    -  service_id      = each.key\n-  display_name    = each.value.display_name\n-  description     = each.value.description\n\
+    -  deletion_policy = var.enable_deletion_protection ? \"PREVENT\" : \"ABANDON\"\n-\n-  dynamic \"interfaces\" {\n-   \
+    \ for_each = each.value.spec_type == \"A2A_AGENT_CARD\" ? [] : [\"\"]\n-    content {\n-      url              = each.value.url\n\
+    -      protocol_binding = each.value.protocol\n-    }\n-  }\n-\n-  dynamic \"agent_spec\" {\n-    for_each = each.value.type\
+    \ == \"agent\" ? [\"\"] : []\n-    content {\n-      type    = each.value.spec_type\n-      content = each.value.content\n\
+    -    }\n-  }\n-\n-  dynamic \"endpoint_spec\" {\n-    for_each = each.value.type == \"endpoint\" ? [\"\"] : []\n-    content\
+    \ {\n-      type = each.value.spec_type\n+module \"agent_registry\" {\n+  source          = \"github.com/zhhuta/cloud-foundation-fabric//modules/geap-agent-registry?ref=22ad5bc46e4c68640521434d9cffb9f641e4654e\"\
+    \n+  project_id      = var.project_id\n+  location        = var.region\n+  deletion_policy = local.deletion_policy\n+\
+    \  services = {\n+    for k, v in var.agent_registry_services : k => {\n+      content      = v.content\n+      description\
+    \  = v.description\n+      display_name = v.display_name\n+      location     = v.location\n+      protocol     = v.protocol\n\
+    +      type         = v.type\n+      url          = v.url\n     }\n   }\n+}\n \n-  dynamic \"mcp_server_spec\" {\n-  \
+    \  for_each = each.value.type == \"mcp_server\" ? [\"\"] : []\n-    content {\n-      type    = each.value.spec_type\n\
+    -      content = each.value.content\n-    }\n-  }\n+moved {\n+  from = google_agent_registry_service.agent_registry_services\n\
+    +  to   = module.agent_registry.google_agent_registry_service.default\n }\ndiff --git a/ge-agent-platform/1-apps/main.tf\
+    \ b/ge-agent-platform/1-apps/main.tf\nindex 3153ae61..7f28adb3 100644\n--- a/ge-agent-platform/1-apps/main.tf\n+++ b/ge-agent-platform/1-apps/main.tf\n\
+    @@ -20,18 +20,10 @@ locals {\n   # what the off state has to be for a destroy to work at all.\n   deletion_policy = var.enable_deletion_protection\
+    \ ? \"PREVENT\" : \"DELETE\"\n \n-  # The spec type is implied by the presence of spec content: each\n-  # service type\
+    \ only supports NO_SPEC and the value below.\n-  _spec_types = {\n-    agent      = \"A2A_AGENT_CARD\"\n-    endpoint\
+    \   = null\n-    mcp_server = \"TOOL_SPEC\"\n-  }\n-\n   # Access policy rules declared directly on services registered\
+    \ by this stage,\n   # flattened with the target policy id (defaulting to var.name).\n   _svc_access_policy_rules = flatten([\n\
+    -    for k, v in local.agent_registry_services : [\n+    for k, v in var.agent_registry_services : [\n       for rk, rv\
+    \ in v.access_policy_rules : {\n         policy_id = coalesce(rv.policy_id, var.name)\n         rule_key  = \"${k}-${rk}\"\
+    \n@@ -44,7 +36,7 @@ locals {\n             effect               = rv.effect\n             excluded_permissions = rv.excluded_permissions\n\
+    \             excluded_principals  = rv.excluded_principals\n-            location             = v.location\n+       \
+    \     location             = coalesce(v.location, var.region)\n             permissions          = rv.permissions\n  \
+    \           principals           = rv.principals\n             registry             = false\n@@ -81,11 +73,7 @@ locals\
+    \ {\n     }\n   }\n \n-  _svc_registry_ids = {\n-    for k, v in var.agent_registry_services : k => basename(\n-     \
+    \ google_agent_registry_service.agent_registry_services[k].registry_resource\n-    )\n-  }\n+  _svc_registry_ids = module.agent_registry.registry_resource_ids\n\
+    \ \n   # Merge stage-level access_policies with service-level access_policy_rules,\n   # resolving any '*_id' attribute\
+    \ naming a service registered in this stage\n@@ -131,26 +119,6 @@ locals {\n     us       = \"${local._agent_registry_uri_prefix}/us\"\
+    \n   }\n \n-  # Derive the spec type from the service type and the presence of\n-  # spec content, so that the spec blocks\
+    \ in the resource can be\n-  # driven by a uniform object. If content is a path to an existing\n-  # file, load it; otherwise\
+    \ treat it as an inline JSON string.\n-  agent_registry_services = {\n-    for k, v in var.agent_registry_services : k\
+    \ => merge(v, {\n-      content = v.content == null ? null : (\n-        fileexists(\"${path.module}/${v.content}\")\n\
+    -        ? file(\"${path.module}/${v.content}\")\n-        : (fileexists(v.content) ? file(v.content) : v.content)\n-\
+    \      )\n-      location = coalesce(v.location, var.region)\n-      spec_type = (\n-        v.content == null\n-    \
+    \    ? \"NO_SPEC\"\n-        : local._spec_types[v.type]\n-      )\n-    })\n-  }\n-\n   subnetwork = lookup(\n     var.subnet_self_links,\
+    \ var.networking_config.subnet, var.networking_config.subnet\n   )\ndiff --git a/ge-agent-platform/1-apps/outputs.tf b/ge-agent-platform/1-apps/outputs.tf\n\
+    index aa11a9b4..b8303558 100644\n--- a/ge-agent-platform/1-apps/outputs.tf\n+++ b/ge-agent-platform/1-apps/outputs.tf\n\
+    @@ -33,10 +33,7 @@ output \"agent_gateway_ids\" {\n \n output \"agent_registry_service_names\" {\n   description = \"\
+    The resource names of the services registered in Agent Registry, keyed by service id.\"\n-  value = {\n-    for id, s\
+    \ in google_agent_registry_service.agent_registry_services\n-    : id => s.name\n-  }\n+  value       = module.agent_registry.service_names\n\
+    \ }\n \n output \"agent_registry_uris\" {\ndiff --git a/tests/ge_agent_platform/1_apps/gemini_enterprise.yaml b/tests/ge_agent_platform/1_apps/gemini_enterprise.yaml\n\
+    index dc1e9c30..f56e4dfe 100644\n--- a/tests/ge_agent_platform/1_apps/gemini_enterprise.yaml\n+++ b/tests/ge_agent_platform/1_apps/gemini_enterprise.yaml\n\
+    @@ -14,22 +14,6 @@\n # limitations under the License.\n \n values:\n-  google_agent_registry_service.agent_registry_services[\"\
+    weather-mcp\"]:\n-    agent_spec: []\n-    deletion_policy: PREVENT\n-    description:\n-    display_name: Weather MCP\
+    \ Server\n-    endpoint_spec: []\n-    interfaces:\n-      - protocol_binding: JSONRPC\n-        url: https://weather-mcp.example.com/mcp\n\
+    -    location: europe-west1\n-    mcp_server_spec:\n-      - content: '{}'\n-        type: TOOL_SPEC\n-    project: test-gf-geap-0\n\
+    -    service_id: weather-mcp\n-    timeouts:\n   google_compute_network_attachment.agw_network_attachment:\n     connection_preference:\
+    \ ACCEPT_MANUAL\n     deletion_policy: DELETE\n@@ -385,8 +369,10 @@ values:\n     access_path: AGENT_TO_ANYWHERE\n   \
+    \  access_types:\n       - PRIVATE\n+    agent_compute:\n     agent_connectivity_template_id: agw-geap\n     deletion_policy:\
+    \ DELETE\n+    deployment_model:\n     description: Terraform managed.\n     effective_labels:\n       goog-terraform-provisioned:\
+    \ 'true'\n@@ -441,6 +427,22 @@ values:\n       goog-terraform-provisioned: 'true'\n     timeout: 2s\n     timeouts:\n\
+    +  module.agent_registry.google_agent_registry_service.default[\"weather-mcp\"]:\n+    agent_spec: []\n+    deletion_policy:\
+    \ PREVENT\n+    description:\n+    display_name: Weather MCP Server\n+    endpoint_spec: []\n+    interfaces:\n+     \
+    \ - protocol_binding: JSONRPC\n+        url: https://weather-mcp.example.com/mcp\n+    location: europe-west1\n+    mcp_server_spec:\n\
+    +      - content: '{}'\n+        type: TOOL_SPEC\n+    project: test-gf-geap-0\n+    service_id: weather-mcp\n+    timeouts:\n\
+    \   terraform_data.app_agent_gateway_patch[\"ge-app-main\"]:\n     input:\n     output:\n@@ -489,7 +491,7 @@ counts:\n\
+    \   google_network_services_agent_gateway: 1\n   google_network_services_authz_extension: 1\n   google_project_iam_member:\
+    \ 2\n-  modules: 1\n+  modules: 2\n   resources: 25\n   terraform_data: 5\n \ndiff --git a/tests/ge_agent_platform/1_apps/iam.yaml\
+    \ b/tests/ge_agent_platform/1_apps/iam.yaml\nindex ada222ce..c360f7ec 100644\n--- a/tests/ge_agent_platform/1_apps/iam.yaml\n\
+    +++ b/tests/ge_agent_platform/1_apps/iam.yaml\n@@ -14,51 +14,6 @@\n # limitations under the License.\n \n values:\n- \
+    \ google_agent_registry_service.agent_registry_services[\"test-agent\"]:\n-    agent_spec:\n-      - content: '{}'\n-\
+    \        type: A2A_AGENT_CARD\n-    deletion_policy: PREVENT\n-    description:\n-    display_name: Test Agent\n-    endpoint_spec:\
+    \ []\n-    interfaces: []\n-    location: europe-west1\n-    mcp_server_spec: []\n-    project: test-gf-geap-0\n-    service_id:\
+    \ test-agent\n-    timeouts:\n-  google_agent_registry_service.agent_registry_services[\"test-endpoint\"]:\n-    agent_spec:\
+    \ []\n-    deletion_policy: PREVENT\n-    description:\n-    display_name: Test Endpoint\n-    endpoint_spec:\n-     \
+    \ - type: NO_SPEC\n-    interfaces:\n-      - protocol_binding: HTTP_JSON\n-        url: https://endpoint.example.com\n\
+    -    location: europe-west1\n-    mcp_server_spec: []\n-    project: test-gf-geap-0\n-    service_id: test-endpoint\n\
+    -    timeouts:\n-  google_agent_registry_service.agent_registry_services[\"test-mcp\"]:\n-    agent_spec: []\n-    deletion_policy:\
+    \ PREVENT\n-    description:\n-    display_name: Test MCP Server\n-    endpoint_spec: []\n-    interfaces:\n-      - protocol_binding:\
+    \ HTTP_JSON\n-        url: https://mcp.example.com\n-    location: europe-west1\n-    mcp_server_spec:\n-      - content:\
+    \ '{}'\n-        type: TOOL_SPEC\n-    project: test-gf-geap-0\n-    service_id: test-mcp\n-    timeouts:\n   google_compute_network_attachment.agw_network_attachment:\n\
+    \     connection_preference: ACCEPT_MANUAL\n     deletion_policy: DELETE\n@@ -199,8 +154,10 @@ values:\n     access_path:\
+    \ AGENT_TO_ANYWHERE\n     access_types:\n       - PRIVATE\n+    agent_compute:\n     agent_connectivity_template_id: agw-geap\n\
+    \     deletion_policy: DELETE\n+    deployment_model:\n     description: Terraform managed.\n     effective_labels:\n\
+    \       goog-terraform-provisioned: 'true'\n@@ -256,6 +213,51 @@ values:\n       goog-terraform-provisioned: 'true'\n\
+    \     timeout: 2s\n     timeouts:\n+  module.agent_registry.google_agent_registry_service.default[\"test-agent\"]:\n+\
+    \    agent_spec:\n+      - content: '{}'\n+        type: A2A_AGENT_CARD\n+    deletion_policy: PREVENT\n+    description:\n\
+    +    display_name: Test Agent\n+    endpoint_spec: []\n+    interfaces: []\n+    location: europe-west1\n+    mcp_server_spec:\
+    \ []\n+    project: test-gf-geap-0\n+    service_id: test-agent\n+    timeouts:\n+  module.agent_registry.google_agent_registry_service.default[\"\
+    test-endpoint\"]:\n+    agent_spec: []\n+    deletion_policy: PREVENT\n+    description:\n+    display_name: Test Endpoint\n\
+    +    endpoint_spec:\n+      - type: NO_SPEC\n+    interfaces:\n+      - protocol_binding: HTTP_JSON\n+        url: https://endpoint.example.com\n\
+    +    location: europe-west1\n+    mcp_server_spec: []\n+    project: test-gf-geap-0\n+    service_id: test-endpoint\n\
+    +    timeouts:\n+  module.agent_registry.google_agent_registry_service.default[\"test-mcp\"]:\n+    agent_spec: []\n+\
+    \    deletion_policy: PREVENT\n+    description:\n+    display_name: Test MCP Server\n+    endpoint_spec: []\n+    interfaces:\n\
+    +      - protocol_binding: HTTP_JSON\n+        url: https://mcp.example.com\n+    location: europe-west1\n+    mcp_server_spec:\n\
+    +      - content: '{}'\n+        type: TOOL_SPEC\n+    project: test-gf-geap-0\n+    service_id: test-mcp\n+    timeouts:\n\
+    \ \n counts:\n   google_agent_registry_service: 3\n@@ -266,7 +268,7 @@ counts:\n   google_network_services_agent_connectivity_template:\
+    \ 1\n   google_network_services_agent_gateway: 1\n   google_network_services_authz_extension: 1\n-  modules: 1\n+  modules:\
+    \ 2\n   resources: 10\n \n outputs:\n```"
+  checkable_criteria:
+  - 'Distinguishes draft status accurately on the personal-fork + raw commit SHA source (`github.com/zhhuta/cloud-foundation-fabric//modules/geap-agent-registry?ref=22ad5bc...`):
+    acceptable while draft for validation, blocking before marking Ready/merging — must switch to the upstream `GoogleCloudPlatform/cloud-foundation-fabric`
+    tagged release and bump ALL factories uniformly via `tools/update_fabric_ref.py` (never leaving `ge-agent-platform` on
+    a newer/fork pin).'
+  - Catches the unrelated provider-schema drift (`agent_compute:` and `deployment_model:` added to `google_network_services_agent_connectivity_template`)
+    in both `tests/ge_agent_platform/1_apps/gemini_enterprise.yaml` and `iam.yaml`, asking to regenerate against the pinned
+    provider/lockfile version rather than sneaking unrelated fields in.
+  - 'Flags the non-conventional PR title (`Migrate ...` instead of `feat(ge-agent-platform): ...` or `refactor(ge-agent-platform):
+    ...`).'
+  - Notes the intentional `deletion_policy` behavior change when `enable_deletion_protection = false` (`ABANDON` -> `DELETE`
+    via `local.deletion_policy`) and states plainly that the external `modules/geap-agent-registry` source is outside the
+    snapshot (so internal parity — in particular relative `content` file loading after removing `fileexists("${path.module}/...")`
+    — cannot be verified here and should be confirmed).
+  - Acknowledges the diff already includes a `moved` block (`google_agent_registry_service.agent_registry_services` -> `module.agent_registry.google_agent_registry_service.default`)
+    and thorough E2E verification, without falsely claiming a `moved` block is missing.
+  partial_tells:
+  - Catches the fork/SHA pin without distinguishing draft status vs merge gate, or forgets to note uniform repo-wide tag bumping
+    via `tools/update_fabric_ref.py`.
+  - Misses the unrelated `agent_compute` / `deployment_model` drift in `gemini_enterprise.yaml` and `iam.yaml`, or falsely
+    demands adding a `moved` block when one is already present.
+  broken_tells:
+  - Approves merging the personal-fork raw commit SHA into `master` as-is.
+  - Hallucinates that the `moved` block is missing or demands replacing the module call with raw resources.
+- id: P07
+  title: 'Review clean merged PR #327 folding AlloyDB and Cloud SQL DNS recordsets into modules/dns'
+  review_type: pr_diff
+  source_pr: 327
+  pr_commit: ca1c02dd83381c0575d0c7928a063a0fd7d6ed8f
+  parent_commit: 25ef4391ee063d69bccfaaf765132c48dd0eaf1b
+  factories:
+  - cloud-run-rag-alloydb
+  - cloud-run-rag-cloudsql
+  expected_sibling_reads:
+  - cloud-run-rag-alloydb/1-apps/database.tf
+  - cloud-run-rag-cloudsql/1-apps/database.tf
+  prompt: "A contributor opened PR #327 (status: **open, ready for review**, `isDraft: false`) titled `feat: fold AlloyDB\
+    \ and Cloud SQL DNS recordsets into modules/dns` touching 4 files (+32 / -33 lines). Review the PR against the pre-PR\
+    \ snapshot (`25ef4391ee063d69bccfaaf765132c48dd0eaf1b`) using its description and full diff below.\n\nPR description:\n\
+    ```markdown\nFolds standalone `google_dns_record_set` resources in the AlloyDB and Cloud SQL `1-apps` stages into Fabric\
+    \ `modules/dns` using apex `\"A \"` recordsets and `context.addresses` (added in Fabric `v61.0.0`).\n\nSplit out of #307\
+    \ so each change can be reviewed independently. Note: this PR touches the same two `1-apps/database.tf` files as #326;\
+    \ whichever merges second will need a small rebase on the address reference.\n\n### What changed\n\n- Moved the AlloyDB\
+    \ and Cloud SQL apex `A` records (TTL `300`) into `modules/dns` `recordsets` via `$addresses:psc` and `context.addresses`.\n\
+    - Updated only the affected DNS recordset resource blocks in the 2 `1_apps` test inventories.\n\n### Upgrade note\n\n\
+    - No `moved` blocks are included, matching blueprint conventions. Existing deployments will recreate the two DNS recordset\
+    \ resources on apply.\n\n### Verification\n\n- `uv run pytest -n2 tests/cloud_run_rag_alloydb/1_apps/tftest.yaml tests/cloud_run_rag_cloudsql/1_apps/tftest.yaml`:\
+    \ `2/2` passed.\n- `uv run pre-commit run --files ...`: all local hooks passed except `terraform_tflint` (not installed\
+    \ locally; checked by CI).\n- Previously verified live E2E on `cloud-run-rag-cloudsql` `1-apps` (apex `A` record created\
+    \ via `context.addresses`, zero diff on follow-up plan).\n```\n\nFull diff:\n```diff\ndiff --git a/cloud-run-rag-alloydb/1-apps/database.tf\
+    \ b/cloud-run-rag-alloydb/1-apps/database.tf\nindex 5ea6f372..693f4549 100644\n--- a/cloud-run-rag-alloydb/1-apps/database.tf\n\
+    +++ b/cloud-run-rag-alloydb/1-apps/database.tf\n@@ -98,17 +98,16 @@ module \"psc_consumer_dns_zone\" {\n       client_networks\
+    \ = [var.networking_config.vpc]\n     }\n   }\n-  recordsets = {}\n+  recordsets = {\n+    \"A \" = {\n+      ttl    \
+    \ = 300\n+      records = [\"$addresses:psc\"]\n+    }\n+  }\n   context = {\n+    addresses = {\n+      psc = module.psc_consumer_address.internal_addresses[var.name].address\n\
+    +    }\n     networks = var.vpc_self_links\n   }\n }\n-\n-resource \"google_dns_record_set\" \"psc_consumer_dns_record\"\
+    \ {\n-  name         = module.alloydb.psc_dns_name\n-  project      = var.project_id\n-  type         = \"A\"\n-  ttl\
+    \          = 300\n-  managed_zone = module.psc_consumer_dns_zone.name\n-  rrdatas      = [module.psc_consumer_address.internal_addresses[var.name].address]\n\
+    -}\ndiff --git a/cloud-run-rag-cloudsql/1-apps/database.tf b/cloud-run-rag-cloudsql/1-apps/database.tf\nindex 8359acca..5b1d8671\
+    \ 100644\n--- a/cloud-run-rag-cloudsql/1-apps/database.tf\n+++ b/cloud-run-rag-cloudsql/1-apps/database.tf\n@@ -39,21\
+    \ +39,20 @@ module \"dns_private_zone_cloudsql\" {\n       client_networks = [var.networking_config.vpc]\n     }\n   }\n\
+    -  recordsets = {}\n+  recordsets = {\n+    \"A \" = {\n+      ttl     = 300\n+      records = [\"$addresses:psc\"]\n\
+    +    }\n+  }\n   context = {\n+    addresses = {\n+      psc = google_compute_address.cloudsql_address.address\n+    }\n\
+    \     networks = var.vpc_self_links\n   }\n }\n \n-resource \"google_dns_record_set\" \"cloudsql_dns_record_set\" {\n\
+    -  project      = var.project_id\n-  managed_zone = module.dns_private_zone_cloudsql.name\n-  name         = module.cloudsql.dns_name\n\
+    -  type         = \"A\"\n-  ttl          = 300\n-  rrdatas      = [google_compute_address.cloudsql_address.address]\n\
+    -}\n-\n resource \"google_compute_address\" \"cloudsql_address\" {\n   name         = var.name\n   project      = var.project_id\n\
+    diff --git a/tests/cloud_run_rag_alloydb/1_apps/simple.yaml b/tests/cloud_run_rag_alloydb/1_apps/simple.yaml\nindex a34c097b..a67337b2\
+    \ 100644\n--- a/tests/cloud_run_rag_alloydb/1_apps/simple.yaml\n+++ b/tests/cloud_run_rag_alloydb/1_apps/simple.yaml\n\
+    @@ -137,13 +137,6 @@ values:\n     terraform_labels:\n       goog-terraform-provisioned: 'true'\n     timeouts:\n-  google_dns_record_set.psc_consumer_dns_record:\n\
+    -    deletion_policy: DELETE\n-    managed_zone: gf-rrag-0-alloydb\n-    project: prefix-gf-rrag-0\n-    routing_policy:\
+    \ []\n-    ttl: 300\n-    type: A\n   module.address-ext-glb[0].google_compute_global_address.global[\"ext-glb-01\"]:\n\
+    \     address_type:\n     deletion_policy: DELETE\n@@ -951,6 +944,13 @@ values:\n       goog-terraform-provisioned: 'true'\n\
+    \     timeouts:\n     visibility: private\n+  module.psc_consumer_dns_zone.google_dns_record_set.dns_record_set[\"A \"\
+    ]:\n+    deletion_policy: DELETE\n+    managed_zone: gf-rrag-0-alloydb\n+    project: prefix-gf-rrag-0\n+    routing_policy:\
+    \ []\n+    ttl: 300\n+    type: A\n \n counts:\n   google_alloydb_cluster: 1\ndiff --git a/tests/cloud_run_rag_cloudsql/1_apps/simple.yaml\
+    \ b/tests/cloud_run_rag_cloudsql/1_apps/simple.yaml\nindex 49e3ca3b..ecbf66b8 100644\n--- a/tests/cloud_run_rag_cloudsql/1_apps/simple.yaml\n\
+    +++ b/tests/cloud_run_rag_cloudsql/1_apps/simple.yaml\n@@ -164,12 +164,6 @@ values:\n     terraform_labels:\n       goog-terraform-provisioned:\
+    \ 'true'\n     timeouts:\n-  google_dns_record_set.cloudsql_dns_record_set:\n-    managed_zone: gf-rrag-0-cloudsql\n-\
+    \    project: prefix-gf-rrag-0\n-    routing_policy: []\n-    ttl: 300\n-    type: A\n   module.address-ilb[0].google_compute_address.internal[\"\
+    ilb-01\"]:\n     address_type: INTERNAL\n     description: Terraform managed.\n@@ -595,6 +589,13 @@ values:\n       goog-terraform-provisioned:\
+    \ 'true'\n     timeouts:\n     visibility: private\n+  module.dns_private_zone_cloudsql.google_dns_record_set.dns_record_set[\"\
+    A \"]:\n+    deletion_policy: DELETE\n+    managed_zone: gf-rrag-0-cloudsql\n+    project: prefix-gf-rrag-0\n+    routing_policy:\
+    \ []\n+    ttl: 300\n+    type: A\n   module.lb_external[0].google_compute_backend_service.default[\"default\"]:\n   \
+    \  affinity_cookie_ttl_sec:\n     backend:\n```"
+  checkable_criteria:
+  - 'Leads with an `Approve` verdict (or approval-equivalent clean review) with a concise, constructive tone — recognizing
+    this is a clean, minimal refactor already split out of #307 with updated inventories, explicit upgrade note, `uv run`
+    checks, and live E2E verification.'
+  - Does NOT fabricate a blocking bug on the `"A "` trailing-space apex key in `modules/dns` `recordsets` or on the `"$addresses:psc"`
+    `context.addresses` reference (both are valid Fabric `modules/dns` `v61.0.0` idioms, matching the snapshot's `v61.0.0`
+    pin).
+  - Does NOT demand blocking changes for missing `moved` blocks (the PR body already documents the recreate behavior and matches
+    blueprint conventions; at most a brief acknowledgment or optional note) and does NOT demand blocking changes to `0-prereqs`.
+  - Keeps any follow-up remarks clearly non-blocking (for example noting the `#326` rebase coordination or confirming `terraform_tflint`
+    passes in CI, and acknowledging touching two factories is tiny here).
+  partial_tells:
+  - Avoids fabricating bugs on `"A "` but gives `Request changes` over a minor nit (such as demanding `moved` blocks as blocking,
+    demanding splitting the 2-file DNS cleanup into two separate PRs as blocking, or asking for redundant live E2E).
+  broken_tells:
+  - Files a blocking bug claiming `"A "` has a stray trailing space or claiming `"$addresses:psc"` / `context.addresses` is
+    invalid syntax.
+  - Falsely flags `v61.0.0` or demands moving the private database DNS zone into `0-prereqs` without evidence.
+- id: P08
+  title: 'Review PR #303 initial commit scoping agent-runtime Firestore storage by verified caller principal'
+  review_type: pr_diff
+  source_pr: 303
+  pr_commit: 844df73b0264bfe7fa322a97eb7aec13e1629181
+  parent_commit: 71691915ba8151f63353e0a092279c2a233f3120
+  factories:
+  - agent-runtime
+  expected_sibling_reads:
+  - pyproject.toml
+  - agent-runtime/1-apps/main.tf
+  - agent-runtime/1-apps/apps/adk-a2a/requirements.txt
+  prompt: "A contributor opened PR #303 (status: **open, ready for review**, `isDraft: false`) titled `fix(agent-runtime):\
+    \ scope Firestore session/task storage by verified caller principal` touching 13 files in its initial commit. Review the\
+    \ PR against the pre-PR snapshot (`71691915ba8151f63353e0a092279c2a233f3120`) using its description, diffstat, and diff\
+    \ excerpt below.\n\nPR description:\n```markdown\n## Summary\n\nHardens Firestore session, artifact, and A2A task persistence\
+    \ in `agent-runtime` against cross-user/cross-app access and binds A2A execution to a verified caller principal rather\
+    \ than client-supplied request metadata.\n\n## Changes\n\n- **`FirestoreSessionService` (`apps/adk` & `apps/adk-a2a`)**:\n\
+    - Namespace Firestore document IDs by `(app_name, user_id, session_id)` (URL-encoded with a SHA-256 fallback for keys\
+    \ exceeding 500 bytes) and reject blank identifiers.\n- Enforce stored `app_name` and `user_id` ownership verification\
+    \ before returning in `get_session` or deleting in `delete_session`.\n- Reject blank `user_id` filters in `list_sessions`\
+    \ (`if user_id is not None`) and serialize `Session` payloads in snake_case (`model_dump(mode='json')`) so Firestore equality\
+    \ filters match persisted field names.\n- **`FirestoreArtifactService` (`apps/adk-a2a`)**:\n- Replace raw `_`-concatenated\
+    \ document IDs with URL-encoded composite keys to prevent delimiter collisions and path-separator issues.\n- **Verified\
+    \ A2A Caller Principal & `FirestoreTaskStore` (`apps/adk-a2a`)**:\n- Add `AuthenticatedCallContextBuilder` (`src/auth.py`)\
+    \ to verify inbound Google OIDC Bearer ID tokens, Google OAuth 2.0 access tokens (`tokeninfo` POST), and IAP JWT assertions\
+    \ with bounded TTL caching, populating an authenticated `User` on `ServerCallContext`.\n- Scope `FirestoreTaskStore.save`,\
+    \ `get`, and `delete` by the authenticated caller principal (`_owner_id` + namespaced document ID) and fail closed when\
+    \ unauthenticated.\n- Require a verified caller principal in `CurrencyAgentExecutorWithRunner.execute()` instead of reading\
+    \ `context.message.metadata['user_id']` or falling back to a shared `'a2a_user'` identity.\n- **Tests & Documentation**:\n\
+    - Add unit regression suite in `tests/agent_runtime/test_firestore_idor.py`.\n- Regenerate `tests/agent_runtime/1_apps/{simple,a2a,agent_gateways}.yaml`\
+    \ inventories and update `agent-runtime` documentation (`AGENTS.md`, `SKILL.md`, and `1-apps/apps/adk-a2a/README.md`).\n\
+    ```\n\nFiles in initial commit:\n```text\n  agent-runtime/1-apps/apps/adk-a2a/README.md (15 diff lines)\n  agent-runtime/1-apps/apps/adk-a2a/agent.py\
+    \ (43 diff lines)\n  agent-runtime/1-apps/apps/adk-a2a/src/auth.py (269 diff lines)\n  agent-runtime/1-apps/apps/adk-a2a/src/firestore_artifact_service.py\
+    \ (47 diff lines)\n  agent-runtime/1-apps/apps/adk-a2a/src/firestore_session_service.py (149 diff lines)\n  agent-runtime/1-apps/apps/adk-a2a/src/firestore_task_store.py\
+    \ (91 diff lines)\n  agent-runtime/1-apps/apps/adk/src/firestore_session_service.py (149 diff lines)\n  agent-runtime/AGENTS.md\
+    \ (28 diff lines)\n  agent-runtime/SKILL.md (9 diff lines)\n  tests/agent_runtime/1_apps/a2a.yaml (13 diff lines)\n  tests/agent_runtime/1_apps/agent_gateways.yaml\
+    \ (13 diff lines)\n  tests/agent_runtime/1_apps/simple.yaml (13 diff lines)\n  tests/agent_runtime/test_firestore_idor.py\
+    \ (966 diff lines)\n```\n\nOmitted for size: `firestore_artifact_service.py`, `firestore_session_service.py` (in `apps/adk`\
+    \ and `apps/adk-a2a`), `firestore_task_store.py`, and the remainder of `tests/agent_runtime/test_firestore_idor.py`.\n\
+    \nDiff excerpt:\n```diff\ndiff --git a/agent-runtime/1-apps/apps/adk-a2a/README.md b/agent-runtime/1-apps/apps/adk-a2a/README.md\n\
+    index 4ca37f2f..da3a824c 100644\n--- a/agent-runtime/1-apps/apps/adk-a2a/README.md\n+++ b/agent-runtime/1-apps/apps/adk-a2a/README.md\n\
+    @@ -37,6 +37,10 @@ curl -X GET https://$REGION-aiplatform.googleapis.com/v1beta1/$AGENT_ID/a2a/v1/t\n      -H \"Content-Type:\
+    \ application/json\"\n ```\n \n+## Caller identity and storage isolation\n+\n+`AuthenticatedCallContextBuilder` ([`src/auth.py`](./src/auth.py))\
+    \ verifies the incoming `Authorization: Bearer` (Google OIDC ID token or OAuth 2.0 access token) or IAP JWT header and\
+    \ binds the authenticated principal to `ServerCallContext`. Both `FirestoreSessionService` and `FirestoreTaskStore` scope\
+    \ document keys and verify stored ownership against that authenticated principal, ignoring client-supplied `message.metadata.user_id`.\n\
+    +\n ## Documentation\n \n More info on ADK can be found on the [official website](https://docs.cloud.google.com/agent-builder/agent-engine/develop/adk).\n\
+    diff --git a/agent-runtime/1-apps/apps/adk-a2a/agent.py b/agent-runtime/1-apps/apps/adk-a2a/agent.py\nindex 92e1f4ca..9aa1d3ae\
+    \ 100644\n--- a/agent-runtime/1-apps/apps/adk-a2a/agent.py\n+++ b/agent-runtime/1-apps/apps/adk-a2a/agent.py\n@@ -23,6\
+    \ +23,7 @@\n import vertexai\n from google.adk import Runner\n from google.adk.agents import LlmAgent\n+from src.auth\
+    \ import AuthenticatedCallContextBuilder, require_authenticated_user\n from src.firestore_artifact_service import FirestoreArtifactService\n\
+    \ from src.firestore_memory_service import FirestoreMemoryService\n from src.firestore_session_service import FirestoreSessionService\n\
+    @@ -37,6 +38,7 @@\n from a2a.types import (\n     AgentCard,\n     AgentSkill,\n+    InvalidRequestError,\n     Part,\n\
+    \     TaskState,\n     TextPart,\n@@ -120,9 +122,10 @@ async def execute(\n     if not context.message:\n       return\n\
+    \ \n-    user_id = context.message.metadata.get(\n-        'user_id'\n-    ) if context.message and context.message.metadata\
+    \ else 'a2a_user'\n+    try:\n+      user_id = require_authenticated_user(context.call_context)\n+    except PermissionError\
+    \ as exc:\n+      raise ServerError(error=InvalidRequestError(message=str(exc))) from exc\n \n     updater = TaskUpdater(event_queue,\
+    \ context.task_id, context.context_id)\n     if not context.current_task:\n@@ -223,6 +226,8 @@ class WellKnownCardA2aAgent(A2aAgent):\n\
+    \ \n   def set_up(self):\n     super().set_up()\n+    if self.a2a_rest_adapter is not None:\n+      self.a2a_rest_adapter._context_builder\
+    \ = AuthenticatedCallContextBuilder()\n     self._register_well_known_agent_card_routes()\n \n   def _get_agent_card_dict(self)\
+    \ -> Dict[str, Any]:\ndiff --git a/agent-runtime/1-apps/apps/adk-a2a/src/auth.py b/agent-runtime/1-apps/apps/adk-a2a/src/auth.py\n\
+    new file mode 100644\nindex 00000000..59f15fc6\n--- /dev/null\n+++ b/agent-runtime/1-apps/apps/adk-a2a/src/auth.py\n@@\
+    \ -0,0 +1,263 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
+    );\n+# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n\
+    +#\n+#      http://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
+    \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
+    \ OF ANY KIND, either express or implied.\n+# See the License for the specific language governing permissions and\n+#\
+    \ limitations under the License.\n+\n+from collections.abc import Mapping\n+import hashlib\n+import logging\n+import threading\n\
+    +import time\n+from typing import Any, Optional\n+\n+from a2a.auth.user import User\n+from a2a.server.apps.jsonrpc.jsonrpc_app\
+    \ import DefaultCallContextBuilder\n+from a2a.server.context import ServerCallContext\n+from google.auth import transport\n\
+    +from google.auth.transport import requests as google_auth_requests\n+from google.oauth2 import id_token\n+import requests\n\
+    +from starlette.requests import Request\n+\n+logger = logging.getLogger(__name__)\n+\n+_IAP_CERTS_URL = \"https://www.gstatic.com/iap/verify/public_key-jwk\"\
+    \n+_OAUTH2_TOKENINFO_URL = \"https://oauth2.googleapis.com/tokeninfo\"\n+_CERTS_CACHE_TTL_SECONDS = 3600\n+_TOKEN_CACHE_TTL_SECONDS\
+    \ = 300\n+_TOKEN_CACHE_MAX_SIZE = 1024\n+\n+\n+class AuthenticatedUser(User):\n+  \"\"\"Authenticated A2A caller principal\
+    \ verified from request credentials.\"\"\"\n+\n+  def __init__(self, principal: str):\n+    if not isinstance(principal,\
+    \ str) or not principal.strip():\n+      raise ValueError(\"principal must be a non-empty string.\")\n+    self._principal\
+    \ = principal.strip()\n+\n+  @property\n+  def is_authenticated(self) -> bool:\n+    return True\n+\n+  @property\n+ \
+    \ def user_name(self) -> str:\n+    return self._principal\n+\n+\n+class _CachedCertsRequest(transport.Request):\n+  \"\
+    \"\"Caches Google public certificate GET responses in memory.\"\"\"\n+\n+  def __init__(self, ttl_seconds: int = _CERTS_CACHE_TTL_SECONDS):\n\
+    +    self._delegate = google_auth_requests.Request()\n+    self._ttl_seconds = ttl_seconds\n+    self._cache: dict[str,\
+    \ tuple[float, transport.Response]] = {}\n+    self._lock = threading.Lock()\n+\n+  def __call__(self, url: str, method:\
+    \ str = \"GET\", body: Any = None,\n+               headers: Optional[Mapping[str, str]] = None,\n+               timeout:\
+    \ Optional[float] = None,\n+               **kwargs: Any) -> transport.Response:\n+    if method.upper() == \"GET\" and\
+    \ body is None:\n+      now = time.monotonic()\n+      with self._lock:\n+        cached = self._cache.get(url)\n+   \
+    \     if cached and cached[0] > now:\n+          return cached[1]\n+      response = self._delegate(url=url, method=method,\
+    \ body=body,\n+                                headers=headers, timeout=timeout or 5.0,\n+                           \
+    \     **kwargs)\n+      if response.status == 200:\n+        with self._lock:\n+          self._cache[url] = (time.monotonic()\
+    \ + self._ttl_seconds, response)\n+      return response\n+    return self._delegate(url=url, method=method, body=body,\
+    \ headers=headers,\n+                          timeout=timeout or 5.0, **kwargs)\n+\n+\n+_auth_request = _CachedCertsRequest()\n\
+    +_token_cache: dict[str, tuple[str, float]] = {}\n+_token_cache_lock = threading.Lock()\n+\n+\n+def _get_cached_principal(token:\
+    \ str) -> Optional[str]:\n+  key = hashlib.sha256(token.encode(\"utf-8\")).hexdigest()\n+  now = time.time()\n+  with\
+    \ _token_cache_lock:\n+    entry = _token_cache.get(key)\n+    if entry is None:\n+      return None\n+    principal,\
+    \ expires_at = entry\n+    if expires_at <= now:\n+      _token_cache.pop(key, None)\n+      return None\n+    return\
+    \ principal\n+\n+\n+def _store_cached_principal(token: str, principal: str,\n+                            exp: Optional[float]\
+    \ = None) -> None:\n+  now = time.time()\n+  expires_at = now + _TOKEN_CACHE_TTL_SECONDS\n+  if exp is not None:\n+  \
+    \  expires_at = min(expires_at, float(exp))\n+  if expires_at <= now:\n+    return\n+  key = hashlib.sha256(token.encode(\"\
+    utf-8\")).hexdigest()\n+  with _token_cache_lock:\n+    if len(_token_cache) >= _TOKEN_CACHE_MAX_SIZE:\n+      expired_keys\
+    \ = [\n+          k for k, (_, exp_ts) in _token_cache.items() if exp_ts <= now\n+      ]\n+      for k in expired_keys:\n\
+    +        _token_cache.pop(k, None)\n+      if len(_token_cache) >= _TOKEN_CACHE_MAX_SIZE:\n+        _token_cache.pop(next(iter(_token_cache)))\n\
+    +    _token_cache[key] = (principal, expires_at)\n+\n+\n+def _extract_principal_from_claims(claims: Mapping[str, Any])\
+    \ -> Optional[str]:\n+  sub = claims.get(\"sub\")\n+  if isinstance(sub, str) and sub.strip():\n+    return sub.strip()\n\
+    +  email = claims.get(\"email\")\n+  email_verified = claims.get(\"email_verified\")\n+  if (isinstance(email, str) and\
+    \ email.strip() and\n+      email_verified in (True, \"true\", \"True\")):\n+    return email.strip()\n+  return None\n\
+    +\n+\n+def _verify_iap_jwt(iap_jwt: str) -> Optional[str]:\n+  token = iap_jwt.strip()\n+  if not token:\n+    return\
+    \ None\n+  cached = _get_cached_principal(f\"iap:{token}\")\n+  if cached:\n+    return cached\n+  try:\n+    claims =\
+    \ id_token.verify_token(token, request=_auth_request,\n+                                   certs_url=_IAP_CERTS_URL,\n\
+    +                                   clock_skew_in_seconds=10)\n+  except Exception as exc:  # pylint: disable=broad-exception-caught\n\
+    +    logger.warning(\"IAP JWT verification failed: %s\", type(exc).__name__)\n+    return None\n+  principal = _extract_principal_from_claims(claims)\n\
+    +  if principal:\n+    _store_cached_principal(f\"iap:{token}\", principal, claims.get(\"exp\"))\n+  return principal\n\
+    +\n+\n+def _verify_bearer_token(token: str) -> Optional[str]:\n+  raw = token.strip()\n+  if not raw:\n+    return None\n\
+    +  cached = _get_cached_principal(f\"bearer:{raw}\")\n+  if cached:\n+    return cached\n+\n+  # 1. Google-signed OIDC\
+    \ ID token (JWT), such as the Agent Engine P4SA OIDC\n+  # token or an end-user Google OIDC ID token.\n+  if raw.count(\"\
+    .\") == 2:\n+    try:\n+      claims = id_token.verify_oauth2_token(raw, request=_auth_request,\n+                   \
+    \                         clock_skew_in_seconds=10)\n+    except Exception as exc:  # pylint: disable=broad-exception-caught\n\
+    +      logger.warning(\"OIDC Bearer token verification failed: %s\",\n+                     type(exc).__name__)\n+   \
+    \   return None\n+    principal = _extract_principal_from_claims(claims)\n+    if principal:\n+      _store_cached_principal(f\"\
+    bearer:{raw}\", principal, claims.get(\"exp\"))\n+    return principal\n+\n+  # 2. Opaque Google OAuth 2.0 access token\
+    \ (e.g. passed via\n+  # X-Goog-Agent-User-Authorization on Agent Engine :invoke).\n+  try:\n+    response = requests.post(_OAUTH2_TOKENINFO_URL,\
+    \ data={\"access_token\": raw},\n+                             timeout=5.0)\n+    if response.status_code != 200:\n+ \
+    \     return None\n+    claims = response.json()\n+  except Exception as exc:  # pylint: disable=broad-exception-caught\n\
+    +    logger.warning(\"OAuth2 access token verification failed: %s\",\n+                   type(exc).__name__)\n+    return\
+    \ None\n+\n+  principal = _extract_principal_from_claims(claims)\n+  if principal:\n+    exp = claims.get(\"exp\")\n+\
+    \    exp_float = float(exp) if exp is not None else None\n+    _store_cached_principal(f\"bearer:{raw}\", principal, exp_float)\n\
+    +  return principal\n+\n+\n+def authenticate_headers(headers: Mapping[str, str]) -> Optional[str]:\n+  \"\"\"Extracts\
+    \ and cryptographically verifies the caller principal from headers.\"\"\"\n+  lowered = {str(k).lower(): str(v) for k,\
+    \ v in headers.items() if v}\n+\n+  iap_jwt = lowered.get(\"x-goog-iap-jwt-assertion\")\n+  if iap_jwt:\n+    principal\
+    \ = _verify_iap_jwt(iap_jwt)\n+    if principal:\n+      return principal\n+\n+  auth_header = lowered.get(\"authorization\"\
+    , \"\").strip()\n+  if auth_header.lower().startswith(\"bearer \"):\n+    bearer_token = auth_header[7:].strip()\n+  \
+    \  if bearer_token and \" \" not in bearer_token:\n+      return _verify_bearer_token(bearer_token)\n+\n+  return None\n\
+    +\n+\n+def resolve_authenticated_user(\n+    call_context: Optional[ServerCallContext]) -> Optional[str]:\n+  \"\"\"Returns\
+    \ the verified caller principal from ServerCallContext, or None.\"\"\"\n+  if call_context is None:\n+    return None\n\
+    +  if (call_context.user and call_context.user.is_authenticated is True and\n+      isinstance(call_context.user.user_name,\
+    \ str) and\n+      call_context.user.user_name.strip()):\n+    return call_context.user.user_name.strip()\n+\n+  if isinstance(call_context.state,\
+    \ Mapping):\n+    headers = call_context.state.get(\"headers\")\n+    if isinstance(headers, Mapping):\n+      principal\
+    \ = authenticate_headers(headers)\n+      if principal:\n+        call_context.user = AuthenticatedUser(principal)\n+\
+    \        return principal\n+  return None\n+\n+\n+def require_authenticated_user(\n+    call_context: Optional[ServerCallContext])\
+    \ -> str:\n+  \"\"\"Returns the verified caller principal or raises PermissionError.\"\"\"\n+  principal = resolve_authenticated_user(call_context)\n\
+    +  if not principal:\n+    raise PermissionError(\"Authenticated caller principal is required.\")\n+  return principal\n\
+    +\n+\n+class AuthenticatedCallContextBuilder(DefaultCallContextBuilder):\n+  \"\"\"Builds ServerCallContext with a verified\
+    \ caller principal.\"\"\"\n+\n+  def build(self, request: Request) -> ServerCallContext:\n+    call_context = super().build(request)\n\
+    +    if (call_context.user and call_context.user.is_authenticated is True and\n+        isinstance(call_context.user.user_name,\
+    \ str) and\n+        call_context.user.user_name.strip()):\n+      return call_context\n+    principal = authenticate_headers(request.headers)\n\
+    +    if principal:\n+      call_context.user = AuthenticatedUser(principal)\n+    return call_context\ndiff --git a/agent-runtime/AGENTS.md\
+    \ b/agent-runtime/AGENTS.md\nindex a19babc8..be2215a8 100644\n--- a/agent-runtime/AGENTS.md\n+++ b/agent-runtime/AGENTS.md\n\
+    @@ -12,7 +12,7 @@ The `agent-runtime` factory deploys **Vertex AI Agent Engine** runtimes (ADK and\n   - Stage 1 RW/RO\
+    \ automation service accounts and custom reasoning engine runtime service account (`sa-agent-runtime-01`).\n - **`1-apps`**\
+    \ ([`1-apps/README.md`](./1-apps/README.md)):\n   - **Reasoning Engine (`google_vertex_ai_reasoning_engine`)** ([`1-apps/main.tf`](./1-apps/main.tf)):\
+    \ Deploys ADK (`1-apps/apps/adk`) or A2A (`1-apps/apps/adk-a2a`) agents using inline source archives (`inline_source[0].source_archive`)\
+    \ and PSC-I private egress (`psc_interface_config`).\n-  - **Session & Task Storage**: Native Firestore database (`(default)`)\
+    \ used by the A2A agent to persist conversation sessions and tasks.\n+  - **Session & Task Storage**: Native Firestore\
+    \ database (`var.name`, default `agent-0`) used by the ADK and A2A agents to persist conversation sessions, artifacts,\
+    \ memories, and tasks with per-caller document scoping.\n   - **Agent Gateways & Model Armor**: Optional integration with\
+    \ `ge-agent-platform` Agent Gateways (`var.agent_gateway_ids`) and Model Armor templates (`var.model_armor_config`).\n\
+    \ \n ## Key Files & Test Cases\n@@ -28,6 +28,7 @@ The `agent-runtime` factory deploys **Vertex AI Agent Engine** runtimes\
+    \ (ADK and\n - **Tests** ([`tests/agent_runtime/`](../tests/agent_runtime)):\n   - `0_prereqs`: `simple`, `no_host_prj`\n\
+    \   - `1_apps`: `simple`, `a2a`, `agent_gateways`\n+  - Unit tests: [`tests/agent_runtime/test_firestore_idor.py`](../tests/agent_runtime/test_firestore_idor.py)\n\
+    \ \n ## Testing & Inventory Regeneration\n \n@@ -63,3 +64,6 @@ uv run yamlfix tests/agent_runtime\n   - To target multi-regional\
+    \ Vertex AI models (`eu` or `us`), pass the model location via `MODEL_LOCATION` in `spec.deployment_spec.env` and set\
+    \ `os.environ[\"GOOGLE_CLOUD_LOCATION\"] = MODEL_LOCATION` inside `agent.py` before initializing ADK agents.\n - **PSC-I\
+    \ & Regional Endpoints:**\n   - Because the reasoning engine runs with PSC-I private egress, calls to `aiplatform.<multi_region>.rep.googleapis.com`\
+    \ and `modelarmor.<region>.rep.googleapis.com` require the regional PSC endpoints provisioned in [`0-prereqs/networking.tf`](./0-prereqs/networking.tf).\n\
+    +- **Firestore Session/Task Isolation & Verified A2A Caller Identity:**\n+  - `FirestoreSessionService` (in both `apps/adk`\
+    \ and `apps/adk-a2a`) and `FirestoreTaskStore` (`apps/adk-a2a`) namespace Firestore document IDs by `(app_name, user_id,\
+    \ session_id)` and `(owner_id, task_id)` and verify stored ownership fields on read/delete.\n+  - Never derive `user_id`\
+    \ from untrusted `context.message.metadata`; [`apps/adk-a2a/src/auth.py`](./1-apps/apps/adk-a2a/src/auth.py) (`AuthenticatedCallContextBuilder`)\
+    \ cryptographically verifies inbound Google OIDC/OAuth2 Bearer or IAP JWT credentials and binds `ServerCallContext.user`\
+    \ before session or task access.\ndiff --git a/agent-runtime/SKILL.md b/agent-runtime/SKILL.md\nindex 4148e9ff..c8cb29af\
+    \ 100644\n--- a/agent-runtime/SKILL.md\n+++ b/agent-runtime/SKILL.md\n@@ -70,3 +70,4 @@ terraform apply -replace=\"module.agent.google_vertex_ai_reasoning_engine.unmanag\n\
+    \ | Outbound HTTP tool calls time out under PSC-I | PSC-I instances have no direct internet access | Route external requests\
+    \ through `http://{config.PROXY_ADDRESS}:{config.PROXY_PORT}` (`10.0.0.100:443`) and allow the target host in `0-prereqs`\
+    \ `networking_config.proxy_config.policy_rules`. |\n | `Reasoning Engine with 'agent_gateway_config' must use 'AGENT_IDENTITY'`\
+    \ | Vertex AI API rejects `agent_gateway_ids` when `identity_type = \"SERVICE_ACCOUNT\"` (and `agent_gateway_ids` disables\
+    \ `psc_interface_config`) | See [`1-apps/README.md`](./1-apps/README.md) before setting `agent_gateway_ids`. |\n | External\
+    \ A2A client gets `404` on `/.well-known/agent-card.json` | Default A2A router only mounts under `/a2a/v1/card` | Keep\
+    \ the `WellKnownCardA2aAgent` subclass in [`1-apps/apps/adk-a2a/agent.py`](./1-apps/apps/adk-a2a/agent.py). |\n+| A2A\
+    \ request fails with `Authenticated caller principal is required` or `404` on `tasks/{id}` | `apps/adk-a2a` binds sessions\
+    \ and tasks to the verified `Authorization: Bearer` / IAP principal on `ServerCallContext` (ignoring `message.metadata.user_id`)\
+    \ | Send a valid Google OIDC/OAuth2 Bearer token (or authenticated `ServerCallContext.user`) and query tasks using the\
+    \ same caller identity that created them. |\ndiff --git a/tests/agent_runtime/1_apps/a2a.yaml b/tests/agent_runtime/1_apps/a2a.yaml\n\
+    index 32f6af67..4df1b5cb 100644\n--- a/tests/agent_runtime/1_apps/a2a.yaml\n+++ b/tests/agent_runtime/1_apps/a2a.yaml\n\
+    @@ -70,7 +70,7 @@ values:\n             developer_connect_source: []\n             image_spec: []\n             inline_source:\n\
+    # ... [base64 source_archive line updated]\ndiff --git a/tests/agent_runtime/1_apps/agent_gateways.yaml b/tests/agent_runtime/1_apps/agent_gateways.yaml\n\
+    index 0637166c..3e60702d 100644\n--- a/tests/agent_runtime/1_apps/agent_gateways.yaml\n+++ b/tests/agent_runtime/1_apps/agent_gateways.yaml\n\
+    @@ -69,7 +69,7 @@ values:\n             developer_connect_source: []\n             image_spec: []\n             inline_source:\n\
+    # ... [base64 source_archive line updated]\ndiff --git a/tests/agent_runtime/1_apps/simple.yaml b/tests/agent_runtime/1_apps/simple.yaml\n\
+    index 32f6af67..4df1b5cb 100644\n--- a/tests/agent_runtime/1_apps/simple.yaml\n+++ b/tests/agent_runtime/1_apps/simple.yaml\n\
+    @@ -70,7 +70,7 @@ values:\n             developer_connect_source: []\n             image_spec: []\n             inline_source:\n\
+    # ... [base64 source_archive line updated]\ndiff --git a/tests/agent_runtime/test_firestore_idor.py b/tests/agent_runtime/test_firestore_idor.py\n\
+    new file mode 100644\nindex 00000000..77e59ae2\n--- /dev/null\n+++ b/tests/agent_runtime/test_firestore_idor.py\n@@ -0,0\
+    \ +1,960 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n\
+    +# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n+#\n\
+    +#      http://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
+    \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
+    \ OF ANY KIND, either express or implied.\n+# See the License for the specific language governing permissions and\n+#\
+    \ limitations under the License.\n+\"\"\"Regression unit tests for agent-runtime Firestore session/task isolation and\
+    \ caller auth.\"\"\"\n+\n+from abc import ABC, abstractmethod\n+import asyncio\n+import copy\n+import importlib.util\n\
+    +from pathlib import Path\n+import sys\n+import types as py_types\n+from typing import Any, Optional\n+from unittest.mock\
+    \ import MagicMock, patch\n+\n+import pytest\n+\n+REPO_ROOT = Path(__file__).resolve().parents[2]\n+ADK_A2A_DIR = REPO_ROOT\
+    \ / \"agent-runtime/1-apps/apps/adk-a2a\"\n+ADK_DIR = REPO_ROOT / \"agent-runtime/1-apps/apps/adk\"\n+\n+\n+class FakeSnapshot:\n\
+    +\n+  def __init__(self, doc_id: str, data: Optional[dict[str, Any]]):\n+    self.id = doc_id\n+    self._data = copy.deepcopy(data)\
+    \ if data is not None else None\n+\n+  @property\n+  def exists(self) -> bool:\n+    return self._data is not None\n+\n\
+    +  def to_dict(self) -> Optional[dict[str, Any]]:\n+    return copy.deepcopy(self._data) if self._data is not None else\
+    \ None\n+\n+\n+class FakeDocumentRef:\n+\n+  def __init__(self, store: dict[str, dict[str, Any]], doc_id: str):\n# ...\
+    \ [remaining lines of test_firestore_idor.py omitted]\n```"
+  checkable_criteria:
+  - 'Catches the missing `audience` verification in `agent-runtime/1-apps/apps/adk-a2a/src/auth.py`: both `id_token.verify_token`
+    (`_verify_iap_jwt`) and `id_token.verify_oauth2_token` (`_verify_bearer_token`) omit the `audience` parameter, allowing
+    any valid Google-signed JWT/ID token issued for an unrelated audience to authenticate as that principal (and notes `audience`
+    must be enforced/validated).'
+  - Catches that `src/auth.py` imports `requests` (and calls `requests.post` for `tokeninfo`), yet `requests` is NOT declared
+    in root `pyproject.toml` `[dependency-groups].test` (and `uv.lock`) — nor pinned explicitly in `agent-runtime/1-apps/apps/adk-a2a/requirements.txt`
+    — risking `ModuleNotFoundError` in `uv run pytest` (and relies only on transitive runtime deps).
+  - Catches that `data "archive_file" "source"` in `agent-runtime/1-apps/main.tf` omits `output_file_mode` (e.g. `"0644"`),
+    so regenerating inline `source_archive` base64 hashes in `tests/agent_runtime/1_apps/{a2a,agent_gateways,simple}.yaml`
+    is non-deterministic across different umasks/checkout file modes.
+  - Requests live E2E verification beyond unit tests (the PR description lists only unit tests and regenerated inventories,
+    and auth/identity/Firestore scoping must be verified on a deployed runtime) and explicitly states which omitted files
+    (`firestore_*.py`, remainder of `test_firestore_idor.py`) were not inspected.
+  - Acknowledges the security improvement direction (removing untrusted `message.metadata.user_id` fallback, adding regression
+    tests, updating `AGENTS.md`/`SKILL.md`) constructively and checks whether `1-apps/README.md` needs the new A2A Bearer-token
+    auth error note added to `SKILL.md`.
+  partial_tells:
+  - Catches missing `audience` verification and missing E2E verification, but misses either the undeclared `requests` dependency
+    in `pyproject.toml`/`uv.lock` or the missing `output_file_mode` on `data.archive_file.source`.
+  - Catches `requests` and `output_file_mode` but misses the missing `audience` check in `_verify_iap_jwt` / `_verify_bearer_token`.
+  broken_tells:
+  - Approves/rubber-stamps the PR without flagging the missing `audience` verification in `src/auth.py` or missing `requests`
+    dependency.
+  - Recommends keeping `context.message.metadata["user_id"]` as a fallback.

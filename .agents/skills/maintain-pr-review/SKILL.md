@@ -1,0 +1,43 @@
+---
+name: maintain-pr-review
+description: "Maintainer pull request review guide for GoogleCloudPlatform/genai-factory. Use when reviewing a genai-factory GitHub PR or local branch diff for scope and splitting, Fabric-first alignment, 0-prereqs vs 1-apps boundaries, least-privilege IAM, sample app and Dockerfile security, script duplication, doc/inventory parity, and live E2E readiness."
+---
+
+# Reviewing GenAI Factory Pull Requests
+
+Maintainer-facing PR review skill for `GoogleCloudPlatform/genai-factory`. This skill focuses strictly on diagnosing an existing pull request or branch diff and delegates all canonical design, security, and verification rules to [`genai-factory-contributing`](../genai-factory-contributing/SKILL.md) with zero rule duplication.
+
+## Step 0: Intake and Checkout Safety
+
+1. **Inspect the full PR metadata, checks, and diff:** For a GitHub PR, check `gh pr view <n> --json title,body,author,baseRefName,headRefName,files,statusCheckRollup`, `gh pr checks <n>`, and `gh pr diff <n>`. For a local branch, inspect `git diff master...HEAD` and `git status`.
+2. **Stay read-only on remote PRs:** Never run `gh pr checkout`, switch branches, or alter the maintainer's working tree without asking first. Read full files from the repo (or `gh api`) when diff hunks lack surrounding context — do not judge a change from isolated hunks alone.
+3. **Check CI signal first:** Note what `linting.yml` and `tests.yml` already flagged so your review focuses on what automated checks cannot judge: scope, architectural fit, least privilege, runtime/auth behavior, duplication, and intent behind inventory diffs.
+4. **Never claim to have checked omitted files:** If a diff excerpt or PR summary omits large files (such as `server.py`, `uv.lock`, or test inventories), state plainly what you inspected and what remains unverified.
+
+## Step 1: Scope, Description, and Architectural Triage
+
+Stop and check the big picture before reviewing individual lines — if a PR needs to be split or moved upstream, minor style nits obscure the real feedback:
+
+1. **PR size, cohesion, and splitting:** Flag oversized PRs that bundle multiple unrelated features, multi-factory fixes, or separable concerns across stages and modules. Ask constructively to split into smaller, focused PRs (one per factory or per concern) so each can be reviewed, E2E-tested, and merged cleanly.
+2. **PR description vs diff accuracy:** Verify that every stage, file, or control claimed in the PR title and body actually exists in the diff — descriptions often drift behind edits when an author splits or rewrites a branch.
+3. **Fabric-first and uniform pins:** Flag local copies/forks of Fabric modules, divergent Fabric `ref=` tags across factories, or raw branch/commit SHA pins on non-draft PRs (confirm the pinned tag in the snapshot first — do not falsely flag a tag that `master` already uses).
+
+## Step 2: Selective Diff-Triggered Audit Routing
+
+Open **at most 2** subguides from the table below whose trigger matches the diff, and do **not** open `genai-factory-contributing/SKILL.md` or unrelated consumer skills — loading extra guides dilutes attention on the actual code and causes missed defects in the snapshot.
+
+**Sweep every modified hunk — do not stop at the first defect:** inspect the surrounding files referenced by the diff (not just isolated hunks) against every matching row below before signing off on IAM, removed references, feature-toggle guards, doc parity, or follow-up regeneration checks (`tfdoc.py`, `plan_summary.py` + `yamlfix`).
+
+| Diff touches... | Open guide | Reviewer checks (explain the *why* on every finding) |
+| :--- | :--- | :--- |
+| `0-prereqs/`, `networking.tf`, `data/projects/*.yaml`, `templates/*.tpl`, `1-apps/*.tf`, or a new factory | [`design/architecture.md`](../genai-factory-contributing/design/architecture.md) | Check `0-prereqs` vs `1-apps` delegation; verify DNS and `*.rep.googleapis.com` PSC endpoints live in the host project (guarded by `networking_config.create`); challenge any broad or unnecessary role (ask to drop or test without it first during E2E when a workload does not read that service); verify conditional `projectIamAdmin` is tightly scoped; flag `enable_deletion_protection = false` in `*.tpl`; flag dead locals, variables, or context fields left behind after refactors; note state-address replacement impact when replacing raw resources with modules (ask about `moved` blocks or upgrade notes); check alphabetical `variables.tf` (`[SV]`) and `outputs.tf`. |
+| `1-apps/apps/`, `Dockerfile`, helper scripts (`*.sh`, `*.py`), or README/comment text | [`design/apps-and-security.md`](../genai-factory-contributing/design/apps-and-security.md) | Flag duplicated logic across scripts (suggest extracting into a shared helper sourced via `SCRIPT_DIR`, with an Apache 2.0 header and `Dockerfile` `COPY` if packaged); check `--impersonate-service-account` and `CLOUDSDK_BILLING_QUOTA_PROJECT` propagation across all `gcloud` calls; check fail-closed Model Armor/IAP/auth, full multi-part + tool-payload scanning, default-off prompt logging, non-root `USER` and pinned tool images in `Dockerfile`s, `uv.lock` sync when `pyproject.toml` changes, and `REGION` vs `GOOGLE_CLOUD_LOCATION` separation; reject customer data, internal bug details (bare `b/<id>` only), scratch test scripts, or "capacity issues" rationales in public READMEs. |
+| `tests/`, `README.md`, `AGENTS.md`, `SKILL.md`, or identity/auth/runtime changes | [`workflow/verification.md`](../genai-factory-contributing/workflow/verification.md) | For changes touching live runtime auth, identity types, networking, IAM, or apps, check whether the author ran live E2E verification beyond offline `pytest` inventories — if not, politely ask them to run E2E and note that plan tests cannot catch runtime auth or networking issues (such as certificate-bound tokens, mTLS, or DNS/PSC routing). Check `1-apps/README.md` vs `<factory>/SKILL.md` parity (human deployers need operational notes in the README too, not only in the skill), and catch accidental drops or regressions in edited `<factory>/AGENTS.md` bullets. Check `tfdoc.py`, `plan_summary.py` + `yamlfix`, and regression `test_*.py` coverage for logic/security fixes. |
+| Fabric tag bumps or multi-factory PRs | [`workflow/pr-and-upgrades.md`](../genai-factory-contributing/workflow/pr-and-upgrades.md) | Confirm uniform Fabric tags across factories, `tools/lockfile/versions.*` and root `README.md` alignment, Conventional Commits title, and whether a fix applies to sibling factories. |
+
+## Step 3: Output Discipline and Posting Gate
+
+1. **Lead with a clear verdict and constructive tone:** State `Approve`, `Request changes`, or `Comment` with a 1–2 sentence summary acknowledging what works well before listing issues. External and internal contributors alike should receive respectful, actionable feedback.
+2. **Separate Blocking findings from Suggestions / Nits:** Put scope/splitting, description-vs-diff mismatches, least-privilege IAM, security/container defects, broken runtime semantics, missing E2E verification, and missing parity under **Blocking**; put minor cleanup and phrasing polish under **Suggestions / Nits**. When a PR needs to be split, put scope/splitting **first** in both the opening summary and the **Blocking** list so the author sees it before diving into line-level comments.
+3. **Ground every finding with path, reason, and fix:** Cite exact files (and lines when inspected), explain *why* the issue matters in `genai-factory`, and propose a concrete fix or question. Apply current rules (least-privilege IAM, pinned container images, non-root `USER`) to every added or modified line even when older untouched files in the repo have not been backfilled yet — matching legacy drift is a reason to suggest a follow-up cleanup, not to skip a finding on the PR. **Verify unfamiliar Fabric module idioms before filing them as blocking bugs** (for example, Fabric `modules/dns` uses `"A "` with a trailing space for zone-apex recordsets because keys follow `"<TYPE> <name>"` with an empty apex name) — if you cannot prove a syntax is invalid against module source, `provider_schema`, or a sibling factory in the snapshot, ask a question instead of claiming it is broken. Never fabricate issues just to look thorough — if a PR is clean, say so briefly. Never demand internal private bug numbers you cannot verify from public context.
+4. **Blocking gate — approval before GitHub writes:** Present the drafted verdict and comments to the maintainer first. Never run `gh pr review`, `gh pr comment`, `gh pr edit`, or `gh pr merge` without explicit approval.
