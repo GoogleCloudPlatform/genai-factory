@@ -36,27 +36,6 @@ values:
     schedule: '*/30 * * * *'
     time_zone: Etc/UTC
     timeouts:
-  google_compute_forwarding_rule.psc_consumer_fwd_rule:
-    all_ports:
-    allow_global_access:
-    allow_psc_global_access: true
-    backend_service:
-    deletion_policy: DELETE
-    description:
-    ip_collection:
-    is_mirroring_collector:
-    labels:
-    load_balancing_scheme: ''
-    name: gf-rrag-0
-    network: projects/prj-host-0/global/networks/net-0
-    no_automate_dns_zone:
-    ports:
-    project: prefix-gf-rrag-0
-    recreate_closed_psc: false
-    region: europe-west1
-    service_label:
-    source_ip_ranges:
-    timeouts:
   google_compute_region_security_policy.security_policy_internal[0]:
     advanced_options_config: []
     ddos_protection_config: []
@@ -903,24 +882,6 @@ values:
     region: europe-west1
     test: []
     timeouts:
-  module.psc_consumer_address.google_compute_address.internal["gf-rrag-0"]:
-    address_type: INTERNAL
-    deletion_policy: DELETE
-    description: Terraform managed.
-    effective_labels:
-      goog-terraform-provisioned: 'true'
-    ip_collection:
-    ip_version:
-    ipv6_endpoint_type:
-    labels:
-    name: gf-rrag-0
-    network:
-    project: prefix-gf-rrag-0
-    region: europe-west1
-    subnetwork: projects/prj-host-0/regions/europe-west1/subnetworks/sub-0
-    terraform_labels:
-      goog-terraform-provisioned: 'true'
-    timeouts:
   module.psc_consumer_dns_zone.google_dns_managed_zone.dns_managed_zone[0]:
     cloud_logging_config:
       - enable_logging: false
@@ -951,6 +912,45 @@ values:
     routing_policy: []
     ttl: 300
     type: A
+  module.psc_endpoint.google_compute_address.published_services["gf-rrag-0"]:
+    address_type: INTERNAL
+    deletion_policy: DELETE
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    ip_collection:
+    ip_version:
+    ipv6_endpoint_type:
+    labels:
+    name: gf-rrag-0
+    network:
+    project: prefix-gf-rrag-0
+    region: europe-west1
+    subnetwork: projects/prj-host-0/regions/europe-west1/subnetworks/sub-0
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.psc_endpoint.google_compute_forwarding_rule.published_services["gf-rrag-0"]:
+    all_ports:
+    allow_global_access:
+    allow_psc_global_access: true
+    backend_service:
+    deletion_policy: DELETE
+    description:
+    ip_collection:
+    is_mirroring_collector:
+    labels:
+    load_balancing_scheme: ''
+    name: gf-rrag-0
+    no_automate_dns_zone:
+    ports:
+    project: prefix-gf-rrag-0
+    recreate_closed_psc: true
+    region: europe-west1
+    service_label:
+    source_ip_ranges:
+    subnetwork: projects/prj-host-0/regions/europe-west1/subnetworks/sub-0
+    timeouts:
 
 counts:
   google_alloydb_cluster: 1

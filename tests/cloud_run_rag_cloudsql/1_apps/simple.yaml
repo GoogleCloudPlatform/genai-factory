@@ -35,43 +35,6 @@ values:
     schedule: '*/30 * * * *'
     time_zone: Etc/UTC
     timeouts:
-  google_compute_address.cloudsql_address:
-    address_type: INTERNAL
-    description:
-    effective_labels:
-      goog-terraform-provisioned: 'true'
-    ip_collection:
-    ip_version:
-    ipv6_endpoint_type:
-    labels:
-    name: gf-rrag-0
-    network:
-    project: prefix-gf-rrag-0
-    region: europe-west1
-    subnetwork: projects/prefix-gf-rrag-hp-0/regions/europe-west1/subnetworks/sub-0
-    terraform_labels:
-      goog-terraform-provisioned: 'true'
-    timeouts:
-  google_compute_forwarding_rule.cloudsql_psc_endpoint:
-    all_ports:
-    allow_global_access:
-    allow_psc_global_access:
-    backend_service:
-    description:
-    ip_collection:
-    is_mirroring_collector:
-    labels:
-    load_balancing_scheme: ''
-    name: gf-rrag-0
-    network: projects/prefix-gf-rrag-hp-0/global/networks/net-0
-    no_automate_dns_zone:
-    ports:
-    project: prefix-gf-rrag-0
-    recreate_closed_psc: false
-    region: europe-west1
-    service_label:
-    source_ip_ranges:
-    timeouts:
   google_compute_global_address.address_external[0]:
     address_type:
     description:
@@ -916,6 +879,45 @@ values:
     region: europe-west1
     test: []
     timeouts:
+  module.psc_endpoint.google_compute_address.published_services["gf-rrag-0"]:
+    address_type: INTERNAL
+    deletion_policy: DELETE
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    ip_collection:
+    ip_version:
+    ipv6_endpoint_type:
+    labels:
+    name: gf-rrag-0
+    network:
+    project: prefix-gf-rrag-0
+    region: europe-west1
+    subnetwork: projects/prefix-gf-rrag-hp-0/regions/europe-west1/subnetworks/sub-0
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.psc_endpoint.google_compute_forwarding_rule.published_services["gf-rrag-0"]:
+    all_ports:
+    allow_global_access:
+    allow_psc_global_access:
+    backend_service:
+    deletion_policy: DELETE
+    description:
+    ip_collection:
+    is_mirroring_collector:
+    labels:
+    load_balancing_scheme: ''
+    name: gf-rrag-0
+    no_automate_dns_zone:
+    ports:
+    project: prefix-gf-rrag-0
+    recreate_closed_psc: true
+    region: europe-west1
+    service_label:
+    source_ip_ranges:
+    subnetwork: projects/prefix-gf-rrag-hp-0/regions/europe-west1/subnetworks/sub-0
+    timeouts:
 
 counts:
   google_bigquery_dataset: 1
@@ -949,7 +951,7 @@ counts:
   google_sql_database: 1
   google_sql_database_instance: 1
   google_sql_user: 2
-  modules: 13
+  modules: 14
   resources: 42
 
 outputs:
