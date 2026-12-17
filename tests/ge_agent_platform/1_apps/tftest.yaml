@@ -17,6 +17,7 @@ module: ge-agent-platform/1-apps
 
 tests:
   simple:
+  fast:
   iam:
   model_armor:
   gemini_enterprise:

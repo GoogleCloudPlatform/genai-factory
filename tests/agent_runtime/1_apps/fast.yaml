@@ -1,0 +1,118 @@
+---
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_compute_network_attachment.network_attachment[0]:
+    connection_preference: ACCEPT_MANUAL
+    deletion_policy: DELETE
+    description: Network attachment for Agent Runtime PSC-I
+    name: test-agent
+    producer_accept_lists:
+    producer_reject_lists:
+    project: test-project
+    region: europe-west1
+    subnetworks:
+      - projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/main-default
+    timeouts:
+  module.agent.google_project_iam_member.iam_member_identity["roles/datastore.user"]:
+    condition: []
+    project: test-project
+    role: roles/datastore.user
+  module.agent.google_vertex_ai_reasoning_engine.unmanaged[0]:
+    deletion_policy: DELETE
+    description: Terraform managed.
+    display_name: test-agent
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_spec: []
+    labels:
+    project: test-project
+    region: europe-west1
+    spec:
+      - agent_card:
+        agent_framework: google-adk
+        build_spec: []
+        class_methods:
+        container_spec: []
+        deployment_spec:
+          - agent_gateway_config: []
+            agent_server_mode:
+            dedicated_ingress_endpoint_enabled:
+            env:
+              - name: ENABLE_PSC_I
+                value: 'true'
+              - name: FIRESTORE_DATABASE
+                value: test-agent
+              - name: GOOGLE_API_ENABLE_RUNTIME_BOUND_TOKEN
+                value: 'false'
+              - name: GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY
+                value: 'true'
+              - name: MODEL_LOCATION
+                value: eu
+              - name: OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT
+                value: 'false'
+              - name: PROJECT_ID
+                value: test-project
+              - name: PROXY_ADDRESS
+                value: 10.0.0.100
+              - name: PROXY_PORT
+                value: '443'
+              - name: REGION
+                value: europe-west1
+            keep_alive_probe: []
+            max_instances: 5
+            min_instances: 1
+            secret_env: []
+        example_store:
+        identity_type: AGENT_IDENTITY
+        package_spec: []
+        service_account:
+        source_code_spec:
+          - agent_config_source: []
+            developer_connect_source: []
+            image_spec: []
+            inline_source:
+              - source_archive: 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
+            python_spec:
+              - entrypoint_module: agent
+                entrypoint_object: agent
+                requirements_file: requirements.txt
+                version: '3.13'
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.firestore.google_firestore_database.firestore_database[0]:
+    cmek_config: []
+    deletion_policy: ABANDON
+    location_id: europe-west1
+    name: test-agent
+    point_in_time_recovery_enablement: POINT_IN_TIME_RECOVERY_DISABLED
+    project: test-project
+    tags:
+    timeouts:
+    type: FIRESTORE_NATIVE
+
+counts:
+  google_compute_network_attachment: 1
+  google_firestore_database: 1
+  google_project_iam_member: 1
+  google_vertex_ai_reasoning_engine: 1
+  modules: 2
+  resources: 4
+
+outputs:
+  agent_id: __missing__
+  agent_identity: __missing__
+  commands: __missing__

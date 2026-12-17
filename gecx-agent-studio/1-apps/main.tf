@@ -13,11 +13,26 @@
 # limitations under the License.
 
 locals {
+  _subnet_self_links = merge([
+    for vpc, subnets in var.subnet_self_links : {
+      for k, v in subnets : "${vpc}/${k}" => v
+    }
+  ]...)
   bucket_name = coalesce(var.bucket_name, var.name)
   iam_principals = {
     for k, v in var.service_accounts
     : k => v.email
   }
+  subnetwork = lookup(
+    local._subnet_self_links,
+    trimprefix(var.networking_config.subnet, "$subnets:"),
+    var.networking_config.subnet
+  )
+  vpc = lookup(
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
+  )
 }
 
 module "build-bucket" {

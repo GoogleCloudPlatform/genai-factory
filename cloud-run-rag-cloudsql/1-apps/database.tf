@@ -36,7 +36,7 @@ module "dns_private_zone_cloudsql" {
   zone_config = {
     domain = module.cloudsql.dns_name
     private = {
-      client_networks = [var.networking_config.vpc]
+      client_networks = [local.vpc]
     }
   }
   recordsets = {
@@ -59,12 +59,12 @@ module "psc_endpoint" {
   published_services = {
     (var.name) = {
       region     = var.region
-      subnetwork = var.networking_config.subnet
+      subnetwork = local.subnetwork
       target     = module.cloudsql.psc_service_attachment_link
     }
   }
   context = {
-    subnets = var.subnet_self_links
+    subnets = local._subnet_self_links
   }
 }
 

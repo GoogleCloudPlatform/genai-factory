@@ -31,7 +31,9 @@ locals {
   )
 
   vpc = lookup(
-    var.vpc_self_links, var.networking_config.vpc, var.networking_config.vpc
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
   )
 }
 

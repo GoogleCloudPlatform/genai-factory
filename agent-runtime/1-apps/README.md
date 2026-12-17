@@ -129,7 +129,7 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 | [name](variables.tf#L66) | The name of the agent. | <code>string</code> |  | <code>&#34;agent-0&#34;</code> |
 | [network_attachment_id](variables.tf#L73) | Optional existing PSC-I network attachment ID. When null and var.agent_gateway_ids is unset, this stage creates a network attachment in var.project_id targeting var.networking_config.subnet. | <code>string</code> |  | <code>null</code> |
 | [source_config](variables.tf#L128) | The source file configurations. | <code title="object&#40;&#123;&#10;  app_path          &#61; optional&#40;string, &#34;.&#47;apps&#47;adk&#34;&#41;&#10;  entrypoint_module &#61; optional&#40;string, &#34;agent&#34;&#41;&#10;  entrypoint_object &#61; optional&#40;string, &#34;agent&#34;&#41;&#10;  requirements_path &#61; optional&#40;string, &#34;requirements.txt&#34;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [subnet_self_links](variables-fast.tf#L18) | Shared VPCs subnet IDs. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [subnet_self_links](variables-fast.tf#L18) | Shared VPCs subnet IDs. | <code>map&#40;map&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [vpc_self_links](variables-fast.tf#L26) | Shared VPC name => self link mappings. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs

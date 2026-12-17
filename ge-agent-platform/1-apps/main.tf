@@ -28,6 +28,12 @@ locals {
     mcp_server = "TOOL_SPEC"
   }
 
+  _subnet_self_links = merge([
+    for vpc, subnets in var.subnet_self_links : {
+      for k, v in subnets : "${vpc}/${k}" => v
+    }
+  ]...)
+
   # Access policy rules declared directly on services registered by this stage,
   # flattened with the target policy id (defaulting to var.name).
   _svc_access_policy_rules = flatten([
@@ -164,6 +170,8 @@ locals {
   }
 
   subnetwork = lookup(
-    var.subnet_self_links, var.networking_config.subnet, var.networking_config.subnet
+    local._subnet_self_links,
+    trimprefix(var.networking_config.subnet, "$subnets:"),
+    var.networking_config.subnet
   )
 }
