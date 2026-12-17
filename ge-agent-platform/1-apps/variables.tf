@@ -193,7 +193,7 @@ variable "agent_gateway_config" {
 }
 
 variable "agent_gateway_region" {
-  description = "Optional GCP region overriding var.region for the Agent Gateway, its network attachment, and its regional Model Armor templates. The subnet in networking_config.subnet must reside in this region."
+  description = "Optional GCP region overriding var.region for the Agent Gateway, its network attachment, its regional Model Armor templates, the default regional Agent Registry URI, and agent_registry_services default location. The subnet in networking_config.subnet must reside in this region."
   type        = string
   default     = null
 

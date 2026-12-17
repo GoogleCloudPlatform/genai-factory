@@ -24,7 +24,7 @@ Deploys the **Gemini Enterprise & Agent Platform** blueprint ([`ge-agent-platfor
 | Attribute | Value / Definition |
 | :--- | :--- |
 | **Projects (`0-prereqs`)** | Service: `gf-geap-0` ([`service-01.yaml`](./0-prereqs/data/projects/service-01.yaml)); Host: `gf-geap-hp-0` ([`host.yaml`](./0-prereqs/data/projects/host.yaml)) |
-| **Locations (`1-apps`)** | `var.location` (`eu`/`us`/`global` for GE apps, connectors, `user-to-ge`/`ge-to-user` templates) vs. `var.region` (`europe-west1` for Agent Registry and default regional resources; `agent_gateway_region` overrides `var.region` for the Agent Gateway, its PSC attachment, and its regional Model Armor templates) |
+| **Locations (`1-apps`)** | `var.location` (`eu`/`us`/`global` for GE apps, connectors, `user-to-ge`/`ge-to-user` templates) vs. `var.region` (`europe-west1` default; `agent_gateway_region` overrides `var.region` for the Agent Gateway, its PSC attachment, its regional Model Armor templates, the default regional Agent Registry URI, and `agent_registry_services` default location) |
 | **Stage 0 Org Policies & Roles** | Disables `disableCustomMcpServerConnector` & `disableAccessPolicyBinding`; custom roles `psc_manager` (for `agentgateway` SA) & `discoveryengineUserBusinessAiCodeOnly` (for Antigravity) |
 | **Service Agent IAM** | `dep` SA: `modelarmor.user`, `modelarmor.calloutUser`, `serviceusage.serviceUsageConsumer`; `discoveryengine` SA: `secretmanager.secretAccessor`/`viewer`; Host `agentgateway` SA: `compute.networkUser`, `dns.peer` |
 

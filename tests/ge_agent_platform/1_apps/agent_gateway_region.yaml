@@ -13,6 +13,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 values:
+  google_agent_registry_service.agent_registry_services["eu-endpoint"]:
+    agent_spec: []
+    deletion_policy: PREVENT
+    description:
+    display_name: EU Endpoint
+    endpoint_spec:
+      - type: NO_SPEC
+    interfaces:
+      - protocol_binding: HTTP_JSON
+        url: https://eu.example.com
+    location: eu
+    mcp_server_spec: []
+    project: test-gf-geap-0
+    service_id: eu-endpoint
+    timeouts:
   google_agent_registry_service.agent_registry_services["regional-endpoint"]:
     agent_spec: []
     deletion_policy: PREVENT
@@ -23,7 +38,7 @@ values:
     interfaces:
       - protocol_binding: HTTP_JSON
         url: https://regional.example.com
-    location: europe-west4
+    location: europe-west1
     mcp_server_spec: []
     project: test-gf-geap-0
     service_id: regional-endpoint
@@ -277,40 +292,41 @@ values:
     deletion_policy: DELETE
     details:
       - rules:
+          - description: Allow calling stage-registered EU endpoint
+            effect: ALLOW
+            excluded_principals: []
+            operation:
+              - excluded_permissions: []
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/user@example.com]
           - conditions:
-              - expression: destination.agent_registry.endpoint.name == 'projects/test-gf-geap-0/locations/europe-west4/endpoints/external-endpoint'
+              - expression: destination.agent_registry.endpoint.name == 'projects/test-gf-geap-0/locations/europe-west1/endpoints/external-endpoint'
                 service: iap.googleapis.com
             description: Allow calling external regional endpoint
             effect: ALLOW
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions:
-                  - iap.googleapis.com/resources.egressViaIAP
-            principals:
-              - principal://goog/subject/user@example.com
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/user@example.com]
           - description: Allow calling stage-registered regional endpoint
             effect: ALLOW
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions:
-                  - iap.googleapis.com/resources.egressViaIAP
-            principals:
-              - principal://goog/subject/user@example.com
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/user@example.com]
           - conditions:
               - expression: destination.is_registered == true && destination.agent_registry.location
-                  == 'europe-west4'
+                  == 'europe-west1'
                 service: iap.googleapis.com
             description: Allow registry-wide egress
             effect: ALLOW
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions:
-                  - iap.googleapis.com/resources.egressViaIAP
-            principals:
-              - principal://goog/subject/registry@example.com
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/registry@example.com]
     display_name: GEAP Egress Access Policy
     location: global
     project: test-gf-geap-0
@@ -408,7 +424,7 @@ values:
     project: test-gf-geap-0
     protocols:
     registries:
-      - //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west4
+      - //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west1
     self_managed: []
     terraform_labels:
       goog-terraform-provisioned: 'true'
@@ -468,7 +484,7 @@ values:
       mcp_connectors: '[]'
       native_stores: '[]'
 counts:
-  google_agent_registry_service: 1
+  google_agent_registry_service: 2
   google_compute_network_attachment: 1
   google_discovery_engine_assistant: 1
   google_discovery_engine_search_engine: 1
@@ -480,7 +496,7 @@ counts:
   google_network_services_agent_gateway: 1
   google_network_services_authz_extension: 2
   modules: 1
-  resources: 18
+  resources: 19
   terraform_data: 2
 outputs:
   access_policy_ids: __missing__
@@ -491,7 +507,7 @@ outputs:
   agent_registry_uris:
     eu: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/eu
     global: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/global
-    regional: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west4
+    regional: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west1
     us: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/us
   gemini_enterprise_acl_config_id:
   gemini_enterprise_antigravity_principals: []

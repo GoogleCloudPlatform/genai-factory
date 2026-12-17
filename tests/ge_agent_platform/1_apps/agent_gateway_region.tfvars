@@ -48,6 +48,11 @@ gemini_enterprise_apps = {
 }
 
 agent_registry_services = {
+  eu-endpoint = {
+    display_name = "EU Endpoint"
+    location     = "eu"
+    url          = "https://eu.example.com"
+  }
   regional-endpoint = {
     display_name = "Regional Endpoint"
     url          = "https://regional.example.com"
@@ -58,6 +63,11 @@ access_policies = {
   agw-geap = {
     display_name = "GEAP Egress Access Policy"
     rules = {
+      eu-service = {
+        description = "Allow calling stage-registered EU endpoint"
+        principals  = ["principal://goog/subject/user@example.com"]
+        endpoint_id = "eu-endpoint"
+      }
       regional-service = {
         description = "Allow calling stage-registered regional endpoint"
         principals  = ["principal://goog/subject/user@example.com"]
