@@ -78,14 +78,19 @@ variable "lbs_configs" {
 }
 
 variable "model_armor_floorsetting_config" {
-  description = "The default model armor configuration for Vertex AI."
+  description = "The default model armor configuration for Vertex AI and Google MCP servers."
   type = object({
-    enabled          = optional(bool, true)
-    enforcement_type = optional(string, "INSPECT_AND_BLOCK")
-    logging          = optional(bool, true)
+    enabled             = optional(bool, true)
+    enforcement_type    = optional(string, "INSPECT_AND_BLOCK")
+    integrated_services = optional(list(string), ["AI_PLATFORM", "GOOGLE_MCP_SERVER"])
+    logging             = optional(bool, false)
 
     # Sensitive Data Protection (DLP)
     sdp = optional(object({
+      advanced_config = optional(object({
+        deidentify_template = optional(string)
+        inspect_template    = optional(string)
+      }))
       enabled = optional(string, "ENABLED")
     }), {})
 
@@ -110,6 +115,17 @@ variable "model_armor_floorsetting_config" {
   })
   nullable = false
   default  = {}
+
+  validation {
+    condition = (
+      length(var.model_armor_floorsetting_config.integrated_services) > 0
+      && alltrue([
+        for s in var.model_armor_floorsetting_config.integrated_services :
+        contains(["AI_PLATFORM", "GOOGLE_MCP_SERVER"], s)
+      ])
+    )
+    error_message = "The integrated_services must be a non-empty list containing 'AI_PLATFORM' and/or 'GOOGLE_MCP_SERVER'."
+  }
 
   validation {
     condition     = contains(["INSPECT_ONLY", "INSPECT_AND_BLOCK"], var.model_armor_floorsetting_config.enforcement_type)
@@ -140,12 +156,17 @@ variable "model_armor_floorsetting_config" {
 variable "model_armor_template_config" {
   description = "The model armor configuration."
   type = object({
-    enabled          = optional(bool, true)
-    enforcement_type = optional(string, "INSPECT_AND_BLOCK")
-    logging          = optional(bool, true)
+    enabled                            = optional(bool, true)
+    enforcement_type                   = optional(string, "INSPECT_AND_BLOCK")
+    ignore_partial_invocation_failures = optional(bool, false)
+    logging                            = optional(bool, false)
 
     # Sensitive Data Protection (DLP)
     sdp = optional(object({
+      advanced_config = optional(object({
+        deidentify_template = optional(string)
+        inspect_template    = optional(string)
+      }))
       enabled = optional(string, "ENABLED")
     }), {})
 
