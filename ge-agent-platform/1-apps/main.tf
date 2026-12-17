@@ -124,6 +124,8 @@ locals {
     }
   }
 
+  agent_gateway_region = coalesce(var.agent_gateway_region, var.region)
+
   agent_registry_uris = {
     eu       = "${local._agent_registry_uri_prefix}/eu"
     global   = "${local._agent_registry_uri_prefix}/global"

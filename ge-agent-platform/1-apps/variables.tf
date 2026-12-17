@@ -192,6 +192,27 @@ variable "agent_gateway_config" {
   }
 }
 
+variable "agent_gateway_region" {
+  description = "Optional GCP region overriding var.region for the Agent Gateway, its network attachment, and its regional Model Armor templates. The subnet in networking_config.subnet must reside in this region."
+  type        = string
+  default     = null
+
+  validation {
+    condition = (
+      !contains(["eu", "global", "us"], var.location)
+      || contains(
+        lookup({
+          eu     = ["europe-west1"]
+          global = ["europe-west1", "us-central1"]
+          us     = ["us-central1"]
+        }, var.location, []),
+        coalesce(var.agent_gateway_region, var.region)
+      )
+    )
+    error_message = "The effective Agent Gateway region (coalesce(var.agent_gateway_region, var.region)) must be supported for var.location: 'europe-west1' for 'eu', 'us-central1' for 'us', or 'europe-west1' / 'us-central1' for 'global'."
+  }
+}
+
 variable "agent_registry_services" {
   description = "Custom service endpoints to register in Agent Registry, keyed by service id."
   type = map(object({

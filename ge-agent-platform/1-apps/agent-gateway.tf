@@ -39,7 +39,7 @@ locals {
 resource "google_compute_network_attachment" "agw_network_attachment" {
   name                  = var.name
   project               = var.project_id
-  region                = var.region
+  region                = local.agent_gateway_region
   connection_preference = "ACCEPT_MANUAL"
   subnetworks           = [local.subnetwork]
   producer_accept_lists = [var.project_id]
@@ -56,7 +56,7 @@ module "agent_gateway_egress" {
   source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-gateway?ref=v61.0.0"
   project_id     = var.project_id
   project_number = var.number
-  region         = var.region
+  region         = local.agent_gateway_region
   name           = var.name
   access_path    = "AGENT_TO_ANYWHERE"
   # Registry locations default to regional
