@@ -44,6 +44,44 @@ output "agent_registry_uris" {
   value       = local.agent_registry_uris
 }
 
+output "custom_domain_urls" {
+  description = "The configured external and internal custom domain URLs for Gemini Enterprise."
+  value = {
+    external = (
+      !var.lbs_configs.external.enable
+      ? {}
+      : length(var.lbs_configs.external.routes) > 0
+      ? {
+        for k, v in var.lbs_configs.external.routes :
+        k => (
+          v.path_prefix == "/"
+          ? "https://${var.lbs_configs.external.domain}"
+          : "https://${var.lbs_configs.external.domain}${v.path_prefix}"
+        )
+      }
+      : {
+        default = "https://${var.lbs_configs.external.domain}"
+      }
+    )
+    internal = (
+      !var.lbs_configs.internal.enable
+      ? {}
+      : length(var.lbs_configs.internal.routes) > 0
+      ? {
+        for k, v in var.lbs_configs.internal.routes :
+        k => (
+          v.path_prefix == "/"
+          ? "https://${var.lbs_configs.internal.domain}"
+          : "https://${var.lbs_configs.internal.domain}${v.path_prefix}"
+        )
+      }
+      : {
+        default = "https://${var.lbs_configs.internal.domain}"
+      }
+    )
+  }
+}
+
 output "gemini_enterprise_acl_config_id" {
   description = "Location-level Discovery Engine ACL configuration resource id."
   value       = try(google_discovery_engine_acl_config.default[0].id, null)
@@ -119,6 +157,22 @@ output "gemini_enterprise_widget_config_names" {
   value = {
     for id, w in google_discovery_engine_widget_config.default
     : id => w.name
+  }
+}
+
+output "ip_addresses" {
+  description = "The load balancers IP addresses."
+  value = {
+    external = (
+      var.lbs_configs.external.enable
+      ? local.address_ext_glb
+      : null
+    )
+    internal = (
+      var.lbs_configs.internal.enable
+      ? local.address_ilb
+      : null
+    )
   }
 }
 

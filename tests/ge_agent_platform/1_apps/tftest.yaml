@@ -21,3 +21,5 @@ tests:
   model_armor:
   gemini_enterprise:
   gemini_enterprise_global:
+  custom_domains:
+  custom_domains_existing_ip_fast:

@@ -22,6 +22,9 @@ The deployment includes:
 - **Authorization & Safety Policies**:
   - **Identity-Aware Proxy (IAP)** (`REQUEST_AUTHZ`): Enforces identity verification and access control on agent egress.
   - **Model Armor**: Directional safety templates (`user-to-ge`, `ge-to-user`, `agent-gateway-to-external`, `external-to-agent-gateway`) inspecting user prompts, assistant responses, and gateway traffic, plus optional Vertex AI floor settings.
+- **Custom Domains & Private DNS (optional)**:
+  - Global External Application Load Balancer (`EXTERNAL_MANAGED`) with Cloud Armor, Google-managed TLS certificates, HTTP-to-HTTPS redirect, and URL host/path rewriting to a Gemini Enterprise endpoint via a Global Internet NEG (`INTERNET_FQDN_PORT`).
+  - Regional Internal Application Load Balancer (`INTERNAL_MANAGED`) with regional Cloud Armor, Private CA / Certificate Manager TLS certificates, an optional Private Cloud DNS zone (`create_dns_zone = false` for existing zones), and URL rewriting via a Regional Internet NEG paired with optional Managed Proxy Cloud NAT (`ENDPOINT_TYPE_MANAGED_PROXY_LB`).
 - **Networking Stack (by default)**:
   - A **host project** with a Shared VPC, subnet, and proxy-only subnet.
   - Cloud DNS response policies for private Google APIs routing.
