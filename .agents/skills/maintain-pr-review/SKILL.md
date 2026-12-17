@@ -5,7 +5,7 @@ description: "Maintainer pull request review guide for GoogleCloudPlatform/genai
 
 # Reviewing GenAI Factory Pull Requests
 
-Maintainer-facing PR review skill for `GoogleCloudPlatform/genai-factory`. This skill focuses strictly on diagnosing an existing pull request or branch diff and delegates all canonical design, security, and verification rules to [`genai-factory-contributing`](../genai-factory-contributing/SKILL.md) with zero rule duplication.
+Maintainer-facing PR review skill for `GoogleCloudPlatform/genai-factory`. This skill focuses strictly on diagnosing an existing pull request or branch diff and delegates canonical design, security, and verification rules (along with full rationale and examples) to [`genai-factory-contributing`](../genai-factory-contributing/SKILL.md). The routing table below intentionally carries short trigger cues and summary checks so a reviewer can pick which 1–2 subguides to open without loading everything upfront; keep those cues aligned whenever a canonical rule changes.
 
 ## Step 0: Intake and Checkout Safety
 

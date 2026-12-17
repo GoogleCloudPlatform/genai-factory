@@ -7,7 +7,7 @@ Rather than duplicating an evaluation runner inside this repository, this suite 
 ## Prerequisites
 
 - A full (non-shallow) local clone of `GoogleCloudPlatform/genai-factory` so `git archive` can extract every pinned `parent_commit`.
-- A local clone of `GoogleCloudPlatform/cloud-foundation-fabric` containing the external-repo `tools/skill-eval/` support (set `FABRIC_REPO` below).
+- A local clone of `GoogleCloudPlatform/cloud-foundation-fabric` containing the external-repo `tools/skill-eval/` support (set `FABRIC_REPO` below). The Suite `v2.0` numbers in [adrs/20261216-contributing-skill.md](../../adrs/20261216-contributing-skill.md) were produced against commit `767eaf55ae96b639eaaa7eef5e2a21bdbac01c2a` (PR [GoogleCloudPlatform/cloud-foundation-fabric#4519](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric/pull/4519); update this pin to the merge commit or release tag once merged). Repository maintainers own refreshing this suite and runner pin as factories and Fabric's runner evolve.
 - The standard Fabric `tools/skill-eval/` host prerequisites: `bwrap`, `uv`, `agy` (for offline rubric grading via `judge_contributor.py`), an OpenAI-compatible model endpoint (for example vLLM on `http://127.0.0.1:8000/v1`), and the offline `8.12.0` provider schema cache under `~/.cache/fabric-skill-eval/` (see `$FABRIC_REPO/tools/skill-eval/README.md`).
 
 ## Running an evaluation (bare, baseline, candidate)
