@@ -39,6 +39,7 @@ Keep reversible local checks (formatting, linting, `tfdoc`, inventory regenerati
 | Gate | When | What the human decides |
 | :--- | :--- | :--- |
 | **Plan / Design Sign-off** | Before editing code | Confirms target factory, Fabric-first boundary, IAM changes, and variable/interface shape (skippable only for trivial fixes). |
+| **Live E2E Provisioning** | Before running `terraform apply` | Confirms target org/folder, billing account, and prefix before creating billable test projects (skip when already provided for this run). |
 | **Live E2E Teardown** | After live E2E checks finish | Confirms whether to destroy the deployed `1-apps` and `0-prereqs` projects or keep them up for follow-up tests. |
 | **Commit, Push & PR Creation** | Before publishing | Reviews the final branch state, tests, and sanitized PR title and body before pushing or opening a PR. |
 
