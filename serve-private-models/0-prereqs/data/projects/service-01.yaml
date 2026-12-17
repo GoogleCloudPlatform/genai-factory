@@ -55,7 +55,6 @@ custom_roles:
 
 buckets:
   iac-state:
-    description: Terraform state bucket
     iam:
       roles/storage.objectAdmin:
         - $iam_principals:service_accounts/_self_/iac-rw
