@@ -44,7 +44,7 @@ The `ge-agent-platform` factory provisions an enterprise-ready **Gemini Enterpri
   - [`1-apps/ge-license/`](./1-apps/ge-license/README.md) (`gemini-common.sh`, `gemini-license-sync.sh`, `gemini-helpers.sh`, `Dockerfile`, `entrypoint.sh`, `config.json.example`)
 - **Tests** ([`tests/ge_agent_platform/`](../tests/ge_agent_platform)):
   - `0_prereqs`: `simple`, `no_host_prj`
-  - `1_apps`: `simple`, `gemini_enterprise`, `iam`, `model_armor`
+  - `1_apps`: `simple`, `gemini_enterprise`, `iam`, `model_armor`, `agent_gateway_region`
 
 ## Testing & Inventory Regeneration
 
@@ -60,7 +60,7 @@ for t in simple no_host_prj; do
 done
 
 # Regenerate 1-apps inventories
-for t in simple gemini_enterprise iam model_armor; do
+for t in simple gemini_enterprise iam model_armor agent_gateway_region; do
   uv run tools/plan_summary.py ge-agent-platform/1-apps \
     tests/ge_agent_platform/1_apps/${t}.tfvars \
     > tests/ge_agent_platform/1_apps/${t}.yaml
