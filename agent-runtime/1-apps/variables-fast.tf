@@ -15,6 +15,14 @@
 # These variables are automatically populated when using the FAST framework.
 # Ignore if not used.
 
+variable "subnet_self_links" {
+  # tfdoc:variable:source 2-networking
+  description = "Shared VPCs subnet IDs."
+  type        = map(string)
+  nullable    = false
+  default     = {}
+}
+
 variable "vpc_self_links" {
   # tfdoc:variable:source 2-networking
   description = "Shared VPC name => self link mappings."

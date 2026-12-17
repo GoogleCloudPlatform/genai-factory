@@ -16,7 +16,7 @@ The deployment includes:
 - An **agent identity**, the IAM principal your agent runs as.
 - **Firestore** to store ADK sessions and A2A tasks.
 
-- By default, a **host project**, a **shared VPC**, a subnet, private Google APIs routes, DNS policies, a PSC Network Attachment, Secure Web Proxy (SWP) and Cloud NAT so that the agent can privately access your resources and the Internet (through the proxy). Optionally, you can use your own host project and shared VPCs.
+- By default, a **host project**, a **shared VPC**, a subnet, private Google APIs routes, DNS policies, Secure Web Proxy (SWP) and Cloud NAT so that the agent can privately access your resources and the Internet (through the proxy). Optionally, you can use your own host project and shared VPCs. The PSC Network Attachment is created by `1-apps` inside the service project unless an existing `network_attachment_id` is passed.
 
 - A **service project** with all the necessary APIs, service accounts, permissions set.
 

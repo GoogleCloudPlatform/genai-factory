@@ -18,8 +18,6 @@ name: gf-ar-hp-0
 
 # Enable APIs
 services:
-  # Needed by Agent Runtime for PSC-I in shared VPC
-  - aiplatform.googleapis.com
   - compute.googleapis.com
   - dns.googleapis.com
   # To create regional PSC endpoints for Google APIs
@@ -30,11 +28,10 @@ services:
 
 # Grant roles
 iam_by_principals:
-  # If you create the network attachment in the service project
-  # grant networkUser here and networkAdmin in the service project
-  # to the service project service agent
-  $iam_principals:service_agents/_self_/aiplatform:
-    - roles/compute.networkAdmin
+  $iam_principals:service_accounts/service-01/iac-rw:
+    # Allows creating the PSC-I network attachment in the shared VPC
+    - roles/compute.networkUser
   # Service agent roles needed for Agent Runtime PSC-I.
   $iam_principals:service_agents/service-01/aiplatform:
+    - roles/compute.networkUser
     - roles/dns.peer

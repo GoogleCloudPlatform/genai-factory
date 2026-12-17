@@ -13,9 +13,9 @@
 # limitations under the License.
 
 networking_config = {
-  create                = false
-  host_project_id       = "host-prj"
-  network_attachment_id = "projects/host-prj/regions/europe-west1/networkAttachments/my-attachment"
+  create                  = false
+  host_project_id         = "host-prj"
+  network_attachment_name = "my-attachment"
 }
 prefix = "your-prefix"
 project_config = {

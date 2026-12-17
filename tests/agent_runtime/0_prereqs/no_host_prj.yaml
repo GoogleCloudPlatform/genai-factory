@@ -85,6 +85,10 @@ values:
                   - projects/host-prj/regions/europe-west1/subnetworks/sub-0
                 denied_values:
     timeouts:
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["$custom_roles:psc_manager"]:
+    condition: []
+    project: your-prefix-gf-ar-0
+    role: projects/your-prefix-gf-ar-0/roles/psc_manager
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/aiplatform.admin"]:
     condition: []
     members:
@@ -162,6 +166,20 @@ values:
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
+  module.projects.module.projects["service-01"].google_project_iam_custom_role.roles["psc_manager"]:
+    deletion_policy: DELETE
+    description: Allows identities to manage network attachments and accept PSC-I
+      connections.
+    permissions:
+      - compute.networkAttachments.create
+      - compute.networkAttachments.delete
+      - compute.networkAttachments.get
+      - compute.networkAttachments.update
+      - compute.regionOperations.get
+    project: your-prefix-gf-ar-0
+    role_id: psc_manager
+    stage: GA
+    title: PSC manager
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["agentgateway"]:
     condition: []
     project: your-prefix-gf-ar-0
@@ -319,6 +337,13 @@ values:
     project: your-prefix-gf-ar-0
     service: firestore.googleapis.com
     timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["iam.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-ar-0
+    service: iam.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["logging.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
@@ -420,9 +445,10 @@ counts:
   google_logging_project_settings: 1
   google_org_policy_policy: 1
   google_project: 1
-  google_project_iam_binding: 9
+  google_project_iam_binding: 10
+  google_project_iam_custom_role: 1
   google_project_iam_member: 27
-  google_project_service: 14
+  google_project_service: 15
   google_project_service_identity: 7
   google_service_account: 1
   google_service_account_iam_member: 1
@@ -431,7 +457,7 @@ counts:
   google_storage_project_service_account: 1
   local_file: 2
   modules: 5
-  resources: 69
+  resources: 72
   terraform_data: 2
 
 outputs:
