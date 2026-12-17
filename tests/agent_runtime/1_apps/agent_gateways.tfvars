@@ -20,15 +20,14 @@ number     = "123456789"
 
 region = "europe-west1"
 
-network_attachment_id = "projects/test-project/regions/europe-west1/networkAttachments/test-attachment"
-
 proxy_config = {
   ip_address = "10.0.0.100"
   port       = "443"
 }
 
 networking_config = {
-  vpc = "projects/prefix-gf-srun-hp-0/global/networks/net-0"
+  subnet = "projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0"
+  vpc    = "projects/prefix-gf-srun-hp-0/global/networks/net-0"
 }
 
 service_account_emails = {

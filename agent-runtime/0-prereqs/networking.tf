@@ -93,21 +93,3 @@ module "secure-web-proxy" {
     ports     = [var.networking_config.proxy_config.port]
   }
 }
-
-resource "google_compute_network_attachment" "network_attachment" {
-  count                 = var.networking_config.create ? 1 : 0
-  name                  = var.prefix
-  project               = module.projects.projects["host"].project_id
-  region                = var.region
-  description           = "Network attachment for Agent Runtime PSC-I"
-  connection_preference = "ACCEPT_MANUAL"
-  subnetworks = [
-    module.vpc[0].subnet_ids["${var.region}/${var.networking_config.subnet.name}"]
-  ]
-
-  # Agent Runtime SA automatically populates this when PSC-I is active.
-  # It adds the tenant project id.
-  lifecycle {
-    ignore_changes = [producer_accept_lists]
-  }
-}

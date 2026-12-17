@@ -30,7 +30,7 @@ variable "networking_config" {
   type = object({
     create                  = optional(bool, true)
     host_project_id         = optional(string, "prj-host-0")
-    network_attachment_name = optional(string, "na-0")
+    network_attachment_name = optional(string)
     proxy_config = optional(object({
       ip_address = optional(string, "10.0.0.100")
       port       = optional(number, 443)
