@@ -23,9 +23,17 @@ locals {
     ? null
     : {
       domains = local._agw_networking.dns_peering_config.domains
-      target_network = coalesce(
-        local._agw_networking.dns_peering_config.target_network,
-        local.vpc
+      target_network = (
+        local._agw_networking.dns_peering_config.target_network == null
+        ? local.vpc
+        : lookup(
+          var.vpc_self_links,
+          trimprefix(
+            local._agw_networking.dns_peering_config.target_network,
+            "$networks:"
+          ),
+          local._agw_networking.dns_peering_config.target_network
+        )
       )
     }
   )
@@ -77,6 +85,7 @@ module "agent_gateway_egress" {
     vpc_egress                  = local._agw_networking.vpc_egress
   }
   context = {
+    networks = var.vpc_self_links
     psc_network_attachments = {
       (var.name) = google_compute_network_attachment.agw_network_attachment.id
     }

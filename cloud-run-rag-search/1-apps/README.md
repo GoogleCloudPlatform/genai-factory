@@ -52,7 +52,7 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [networking_config](variables.tf#L121) | The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links. | <code title="object&#40;&#123;&#10;  subnet &#61; string&#10;  vpc    &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [networking_config](variables.tf#L121) | The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links. | <code title="object&#40;&#123;&#10;  subnet &#61; string&#10;  vpc    &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [prefix](variables.tf#L131) | The prefix to use for resources with globally unique names. | <code>string</code> | ✓ |  |
 | [project_id](variables.tf#L137) | The id of the project where to create the resources. | <code>string</code> | ✓ |  |
 | [region](variables.tf#L143) | The GCP region where to deploy the resources. | <code>string</code> | ✓ |  |

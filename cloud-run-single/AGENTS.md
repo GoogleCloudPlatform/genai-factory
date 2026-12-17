@@ -32,7 +32,7 @@ The `cloud-run-single` factory is the reference blueprint for deploying a single
   - Sample applications: [`1-apps/apps/{chat,adk,adk-a2a,gemma,mcp-server}`](./1-apps/apps)
 - **Tests** ([`tests/cloud_run_single/`](../tests/cloud_run_single)):
   - `0_prereqs`: `simple`, `no_host_prj`
-  - `1_apps`: `simple`
+  - `1_apps`: `simple`, `fast`
   - Unit tests: [`tests/cloud_run_single/test_model_armor.py`](../tests/cloud_run_single/test_model_armor.py), [`tests/cloud_run_single/test_iam_sa_scoping.py`](../tests/cloud_run_single/test_iam_sa_scoping.py)
 
 ## Testing & Inventory Regeneration
@@ -48,10 +48,12 @@ for t in simple no_host_prj; do
     > tests/cloud_run_single/0_prereqs/${t}.yaml
 done
 
-# Regenerate 1-apps inventory
-uv run tools/plan_summary.py cloud-run-single/1-apps \
-  tests/cloud_run_single/1_apps/simple.tfvars \
-  > tests/cloud_run_single/1_apps/simple.yaml
+# Regenerate 1-apps inventories
+for t in simple fast; do
+  uv run tools/plan_summary.py cloud-run-single/1-apps \
+    tests/cloud_run_single/1_apps/${t}.tfvars \
+    > tests/cloud_run_single/1_apps/${t}.yaml
+done
 
 # Format regenerated YAML files
 uv run yamlfix tests/cloud_run_single

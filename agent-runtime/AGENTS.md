@@ -29,7 +29,7 @@ The `agent-runtime` factory deploys **Vertex AI Agent Engine** runtimes (ADK and
   - Sample A2A agent: [`1-apps/apps/adk-a2a/`](./1-apps/apps/adk-a2a)
 - **Tests** ([`tests/agent_runtime/`](../tests/agent_runtime)):
   - `0_prereqs`: `simple`, `no_host_prj`
-  - `1_apps`: `simple`, `a2a`, `agent_gateways`, `existing_network_attachment`
+  - `1_apps`: `simple`, `fast`, `a2a`, `agent_gateways`, `existing_network_attachment`
   - Unit tests: [`tests/agent_runtime/test_firestore_idor.py`](../tests/agent_runtime/test_firestore_idor.py)
 
 ## Testing & Inventory Regeneration
@@ -46,7 +46,7 @@ for t in simple no_host_prj; do
 done
 
 # Regenerate 1-apps inventories
-for t in simple a2a agent_gateways existing_network_attachment; do
+for t in simple fast a2a agent_gateways existing_network_attachment; do
   uv run tools/plan_summary.py agent-runtime/1-apps \
     tests/agent_runtime/1_apps/${t}.tfvars \
     > tests/agent_runtime/1_apps/${t}.yaml
@@ -60,7 +60,7 @@ uv run yamlfix tests/agent_runtime
 
 - **Inline Source Archive in Terraform Plan (`inline_source[0].source_archive`):**
   - `1-apps/main.tf` packages [`1-apps/apps/adk`](./1-apps/apps/adk) and [`1-apps/apps/adk-a2a`](./1-apps/apps/adk-a2a) into an inline base64-encoded `.tar.gz` archive inside the `google_vertex_ai_reasoning_engine` resource.
-  - Whenever **any** file inside `1-apps/apps/adk/` or `1-apps/apps/adk-a2a/` is modified, the base64 tarball in the Terraform plan changes; you **must** regenerate `tests/agent_runtime/1_apps/{simple,a2a,agent_gateways,existing_network_attachment}.yaml` and run `uv run yamlfix`.
+  - Whenever **any** file inside `1-apps/apps/adk/` or `1-apps/apps/adk-a2a/` is modified, the base64 tarball in the Terraform plan changes; you **must** regenerate `tests/agent_runtime/1_apps/{simple,fast,a2a,agent_gateways,existing_network_attachment}.yaml` and run `uv run yamlfix`.
 - **Reserved `GOOGLE_CLOUD_LOCATION` Env Var on Agent Engine:**
   - Vertex AI Agent Engine reserves the `GOOGLE_CLOUD_LOCATION` environment variable (automatically injecting the regional deployment location, e.g., `europe-west1`) and rejects custom environment variables with that name.
   - To target multi-regional Vertex AI models (`eu` or `us`), pass the model location via `MODEL_LOCATION` in `spec.deployment_spec.env` and set `os.environ["GOOGLE_CLOUD_LOCATION"] = MODEL_LOCATION` inside `agent.py` before initializing ADK agents.

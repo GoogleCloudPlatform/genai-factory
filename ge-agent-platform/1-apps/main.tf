@@ -28,11 +28,16 @@ locals {
     mcp_server = "TOOL_SPEC"
   }
 
-  _subnet_self_links = merge([
-    for vpc, subnets in var.subnet_self_links : {
-      for k, v in subnets : "${vpc}/${k}" => v
-    }
-  ]...)
+  _subnet_self_links = {
+    for v in flatten([
+      for vpc, subnets in var.subnet_self_links : [
+        for k, link in coalesce(subnets, {}) : {
+          key  = "${vpc}/${k}"
+          link = link
+        }
+      ]
+    ]) : v.key => v.link
+  }
 
   # Access policy rules declared directly on services registered by this stage,
   # flattened with the target policy id (defaulting to var.name).

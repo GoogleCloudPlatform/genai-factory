@@ -20,7 +20,7 @@ number     = "1234567890"
 region = "europe-west1"
 
 networking_config = {
-  subnet = "main/europe-west1/main-default"
+  subnet = "$subnets:main/europe-west1/main-default"
   vpc    = "main"
 }
 

@@ -25,19 +25,25 @@ proxy_config = {
   port       = "443"
 }
 
+dns_peering_configs = {
+  "example.internal." = {}
+}
+
+network_attachment_id = "projects/test-ar-0/regions/europe-west1/networkAttachments/ar-ew1"
+
 networking_config = {
   subnet = "main/europe-west1/main-default"
-  vpc    = "main"
+  vpc    = "$networks:main"
 }
 
 subnet_self_links = {
   main = {
-    "europe-west1/main-default" = "projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/main-default"
+    "europe-west1/main-default" = "projects/test-net-0/regions/europe-west1/subnetworks/main-default"
   }
 }
 
 vpc_self_links = {
-  main = "projects/prefix-gf-srun-hp-0/global/networks/main-0"
+  main = "https://www.googleapis.com/compute/v1/projects/test-net-0/global/networks/main-0"
 }
 
 service_account_emails = {

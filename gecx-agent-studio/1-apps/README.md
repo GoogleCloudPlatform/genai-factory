@@ -82,7 +82,7 @@ We recommend you to DO NOT store the certificate in clear text in the Terraform 
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [networking_config](variables.tf#L102) | The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links. | <code title="object&#40;&#123;&#10;  host_project_number &#61; number&#10;  subnet              &#61; string&#10;  vpc                 &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [networking_config](variables.tf#L102) | The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links. | <code title="object&#40;&#123;&#10;  host_project_number &#61; number&#10;  subnet              &#61; string&#10;  vpc                 &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [prefix](variables.tf#L112) | The unique name prefix to be used for all global unique resources. | <code>string</code> | ✓ |  |
 | [project_id](variables.tf#L118) | The id of the project where to create the resources. | <code>string</code> | ✓ |  |
 | [service_account_emails](variables.tf#L145) | The service account emails. Each element is the email of the service account or the key of the map var.service_accounts. | <code>map&#40;string&#41;</code> | ✓ |  |

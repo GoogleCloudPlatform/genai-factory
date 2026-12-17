@@ -26,7 +26,7 @@ The `gecx-dialogflow` factory deploys a **Dialogflow CX Conversational Agent** b
   - Agent & webhook data/scripts: [`1-apps/data/`](./1-apps/data), [`1-apps/scripts/`](./1-apps/scripts)
 - **Tests** ([`tests/gecx_dialogflow/`](../tests/gecx_dialogflow)):
   - `0_prereqs`: `simple`, `no_host_prj`
-  - `1_apps`: `simple`
+  - `1_apps`: `simple`, `fast`
 
 ## Testing & Inventory Regeneration
 
@@ -41,10 +41,12 @@ for t in simple no_host_prj; do
     > tests/gecx_dialogflow/0_prereqs/${t}.yaml
 done
 
-# Regenerate 1-apps inventory
-uv run tools/plan_summary.py gecx-dialogflow/1-apps \
-  tests/gecx_dialogflow/1_apps/simple.tfvars \
-  > tests/gecx_dialogflow/1_apps/simple.yaml
+# Regenerate 1-apps inventories
+for t in simple fast; do
+  uv run tools/plan_summary.py gecx-dialogflow/1-apps \
+    tests/gecx_dialogflow/1_apps/${t}.tfvars \
+    > tests/gecx_dialogflow/1_apps/${t}.yaml
+done
 
 # Format regenerated YAML files
 uv run yamlfix tests/gecx_dialogflow

@@ -13,11 +13,16 @@
 # limitations under the License.
 
 locals {
-  _subnet_self_links = merge([
-    for vpc, subnets in var.subnet_self_links : {
-      for k, v in subnets : "${vpc}/${k}" => v
-    }
-  ]...)
+  _subnet_self_links = {
+    for v in flatten([
+      for vpc, subnets in var.subnet_self_links : [
+        for k, link in coalesce(subnets, {}) : {
+          key  = "${vpc}/${k}"
+          link = link
+        }
+      ]
+    ]) : v.key => v.link
+  }
   iam_principals = {
     for k, v in var.service_accounts
     : k => v.email
