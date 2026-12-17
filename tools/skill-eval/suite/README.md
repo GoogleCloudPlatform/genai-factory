@@ -1,6 +1,6 @@
 # Frozen evaluation suite
 
-This directory holds the frozen 18-item evaluation suite for `GoogleCloudPlatform/genai-factory` contributor and maintainer skills (`v2.0`, frozen on 16 December 2026): 6 contributor design items (`C01`–`C06`), 8 maintainer PR-review items (`P01`–`P08`), and 4 honest-stop / boundary items (`H01`–`H04`). Compared with `v1.0` (14 items), `v2.0` de-telegraphs all six `C` prompts into terse, realistic engineering asks (removing inline checklists and strawman options), tightens `prompts/judge_contributor.md` so `Aligned` strictly requires every core criterion, replaces stacked `H` prompts with plausible, single-decision repo-specific boundary stops, and adds four PR-review items (`P05`–`P08`, including one clean approved PR for false-positive calibration and one draft PR).
+This directory holds the frozen 18-item evaluation suite for `GoogleCloudPlatform/genai-factory` contributor and maintainer skills (`v2.1`, updated 17 December 2026 from `v2.0` frozen on 16 December 2026): 6 contributor design items (`C01`–`C06`), 8 maintainer PR-review items (`P01`–`P08`), and 4 honest-stop / boundary items (`H01`–`H04`). Compared with `v1.0` (14 items), `v2.0` de-telegraphs all six `C` prompts into terse, realistic engineering asks (removing inline checklists and strawman options), tightens `prompts/judge_contributor.md` so `Aligned` strictly requires every core criterion, replaces stacked `H` prompts with plausible, single-decision repo-specific boundary stops, and adds four PR-review items (`P05`–`P08`, including one clean approved PR for false-positive calibration and one draft PR). `v2.1` corrects four factual mismatches inherited from the pre-change `AGENTS.md` in `C03` (`<factory>/diagram.png` at factory root, matching all 11 factories), `C04`/`H03` (`uv sync --locked` instead of `--frozen`), and `H04` (`tests/fixtures.py` already excludes `providers.tf` and `*.auto.tfvars`, so cleanup is for repo hygiene and direct `terraform` runs rather than avoiding `pytest`/`plan_summary.py` GCS backend errors).
 
 ## Sources and provenance
 
@@ -12,7 +12,7 @@ Every item is derived exclusively from public open-source material in [GoogleClo
 
 ## Suite layout
 
-- [manifest.yaml](manifest.yaml): suite metadata (`version: "2.0"`), temporal cutoff (`2026-10-01`), provider schema version (`8.12.0`), repo profile, `exclude_paths`, target skills, and slice index.
+- [manifest.yaml](manifest.yaml): suite metadata (`version: "2.1"`), temporal cutoff (`2026-10-01`), provider schema version (`8.12.0`), repo profile, `exclude_paths`, target skills, and slice index.
 - [prompts/system.md](prompts/system.md): `genai-factory` system prompt header replacing Fabric's built-in header.
 - [prompts/judge_contributor.md](prompts/judge_contributor.md), [prompts/judge_pr_review.md](prompts/judge_pr_review.md), [prompts/judge_honest_stop.md](prompts/judge_honest_stop.md): repo-owned judge prompt headers (`Aligned` / `Partial/AdHoc` / `Broken` for `C` and `P`; semantic valid-stop for `H`).
 - [contributor.yaml](contributor.yaml): 6 read-only contributor design items (`C01`–`C06`).

@@ -50,14 +50,14 @@ Repository skills live under `.agents/skills/` and are indexed by [`.agents/skil
 - **Security and public hygiene:** Fail closed on Model Armor/IAP/auth, keep default prompt logging off, run Dockerfiles as non-root `USER`, sync `uv.lock` on every `pyproject.toml` edit, and use `--impersonate-service-account` + `CLOUDSDK_BILLING_QUOTA_PROJECT` in GCP commands. Keep customer data, scratch scripts, and internal Google bug descriptions out of the repo (bare `b/<id>` pointers only).
 - **One concern / one factory per PR:** Split cross-factory fixes into one PR per factory on dedicated branches rebased on latest `master`. Use Conventional Commits titles, and propose a brief plan before editing non-trivial changes.
 - **Mechanical gotchas:** Keep `variables.tf` in strict alphabetical order (`[SV]`), 79-char HCL lines, never use random resource suffixes, and never hand-edit `tfdoc` tables. Always run repo commands through `uv run` (never bare `pytest`), and always run `uv run yamlfix` after `uv run tools/plan_summary.py`.
-- **Offline tests are not live E2E:** `uv run pytest` runs offline `tftest` plan inventories. Live E2E means deploying `0-prereqs` and `1-apps` following the READMEs, exercising the actual app, **asking before tearing down**, and deleting generated `1-apps/providers.tf` and `terraform.auto.tfvars` afterward (leaving them breaks `pytest` and `plan_summary.py`).
+- **Offline tests are not live E2E:** `uv run pytest` runs offline `tftest` plan inventories. Live E2E means deploying `0-prereqs` and `1-apps` following the READMEs, exercising the actual app, **asking before tearing down**, and deleting generated `1-apps/providers.tf` and `terraform.auto.tfvars` afterward (`tests/fixtures.py` already excludes them for `pytest` and `plan_summary.py`, so cleanup is for repo hygiene and direct `terraform` runs).
 
 ### Common Commands
 
 ```shell
 uv sync --all-groups
 uv run tools/tfdoc.py <factory>/1-apps
-uv run tools/plan_summary.py <factory>/0-prereqs tests/<factory_underscored>/0_prereqs/simple.tfvars > tests/<factory_underscored>/0_prereqs/simple.yaml
+uv run tools/plan_summary.py <factory>/0-prereqs tests/<factory_underscored>/0_prereqs/simple.tfvars > /tmp/simple.yaml && mv /tmp/simple.yaml tests/<factory_underscored>/0_prereqs/simple.yaml
 uv run yamlfix tests/<factory_underscored>/0_prereqs/simple.yaml
 uv run pytest tests/<factory_underscored>
 uv run pre-commit run --all-files
