@@ -20,10 +20,11 @@ locals {
     }, {
     for k, v in module.projects.storage_buckets : k => v
   })
-  network_attachment_id = try(
-    google_compute_network_attachment.network_attachment[0].id,
-    "projects/${var.networking_config.host_project_id}/regions/${var.region}/networkAttachments/${var.networking_config.network_attachment_name}",
-    ""
+  network_attachment_id = (
+    !var.networking_config.create
+    && var.networking_config.network_attachment_name != null
+    ? "projects/${var.networking_config.host_project_id}/regions/${var.region}/networkAttachments/${var.networking_config.network_attachment_name}"
+    : null
   )
   networking_config = {
     subnet = coalesce(
