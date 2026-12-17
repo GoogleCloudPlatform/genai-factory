@@ -199,17 +199,20 @@ variable "agent_gateway_region" {
 
   validation {
     condition = (
-      !contains(["eu", "global", "us"], var.location)
-      || contains(
-        lookup({
-          eu     = ["europe-west1"]
-          global = ["europe-west1", "us-central1"]
-          us     = ["us-central1"]
-        }, var.location, []),
-        coalesce(var.agent_gateway_region, var.region)
+      (var.agent_gateway_region == null || var.agent_gateway_region != "")
+      && (
+        !contains(["eu", "global", "us"], var.location)
+        || contains(
+          lookup({
+            eu     = ["europe-west1"]
+            global = ["europe-west1", "us-central1"]
+            us     = ["us-central1"]
+          }, var.location, []),
+          try(coalesce(var.agent_gateway_region, var.region), "")
+        )
       )
     )
-    error_message = "The effective Agent Gateway region (coalesce(var.agent_gateway_region, var.region)) must be supported for var.location: 'europe-west1' for 'eu', 'us-central1' for 'us', or 'europe-west1' / 'us-central1' for 'global'."
+    error_message = "The effective Agent Gateway region (coalesce(var.agent_gateway_region, var.region)) must be non-empty and supported for var.location: 'europe-west1' for 'eu', 'us-central1' for 'us', or 'europe-west1' / 'us-central1' for 'global'."
   }
 }
 

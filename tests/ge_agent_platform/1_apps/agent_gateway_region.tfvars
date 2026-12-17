@@ -46,3 +46,33 @@ gemini_enterprise_apps = {
     }
   }
 }
+
+agent_registry_services = {
+  regional-endpoint = {
+    display_name = "Regional Endpoint"
+    url          = "https://regional.example.com"
+  }
+}
+
+access_policies = {
+  agw-geap = {
+    display_name = "GEAP Egress Access Policy"
+    rules = {
+      regional-service = {
+        description = "Allow calling stage-registered regional endpoint"
+        principals  = ["principal://goog/subject/user@example.com"]
+        endpoint_id = "regional-endpoint"
+      }
+      external-endpoint = {
+        description = "Allow calling external regional endpoint"
+        principals  = ["principal://goog/subject/user@example.com"]
+        endpoint_id = "external-endpoint"
+      }
+      registry-wide = {
+        description = "Allow registry-wide egress"
+        principals  = ["principal://goog/subject/registry@example.com"]
+        registry    = true
+      }
+    }
+  }
+}

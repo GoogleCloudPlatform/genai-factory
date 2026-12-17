@@ -112,6 +112,16 @@ locals {
               ? null
               : lookup(local._svc_registry_ids, rv.endpoint_id, rv.endpoint_id)
             )
+            location = (
+              rv.location != null
+              ? rv.location
+              : !rv.registry && (rv.agent_id != null || rv.endpoint_id != null || rv.mcp_server_id != null)
+              ? try(
+                local.agent_registry_services[coalesce(rv.agent_id, rv.endpoint_id, rv.mcp_server_id)].location,
+                var.region
+              )
+              : null
+            )
             mcp_server_id = (
               rv.mcp_server_id == null
               ? null

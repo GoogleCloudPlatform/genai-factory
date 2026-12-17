@@ -13,53 +13,33 @@
 # limitations under the License.
 """Plan-time validation tests for agent_gateway_region."""
 
+import collections.abc
 import json
 import os
 from pathlib import Path
-import shutil
 
 import pytest
 import tftest
+
+from tests.fixtures import _prepare_root_module
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MODULE_DIR = REPO_ROOT / "ge-agent-platform/1-apps"
 
 
 @pytest.fixture(scope="module")
-def initialized_tf(
-    tmp_path_factory: pytest.TempPathFactory,) -> tftest.TerraformTest:
-  """Copies 1-apps to a temp directory and runs terraform/tofu init once."""
-  stage_dir = tmp_path_factory.mktemp("geap_1_apps")
-  ignore_patterns = shutil.ignore_patterns(
-      "*.auto.tfvars",
-      "*.auto.tfvars.json",
-      "[0-9]-*-providers.tf",
-      "providers.tf",
-      "terraform.tfstate*",
-      ".terraform.lock.hcl",
-      "terraform.tfvars",
-      ".terraform",
-  )
-  shutil.copytree(
-      MODULE_DIR,
-      stage_dir,
-      dirs_exist_ok=True,
-      symlinks=False,
-      ignore=ignore_patterns,
-  )
-  lockfile = REPO_ROOT / "tools/lockfile/.terraform.lock.hcl"
-  if lockfile.exists():
-    shutil.copy(lockfile, stage_dir / ".terraform.lock.hcl")
-
-  tf = tftest.TerraformTest(
-      stage_dir,
-      binary=os.environ.get("TERRAFORM", "terraform"),
-  )
-  tf.setup(upgrade=True)
-  try:
-    yield tf
-  finally:
-    del tf
+def initialized_tf() -> collections.abc.Iterator[tftest.TerraformTest]:
+  """Prepares 1-apps in a temp directory and runs terraform/tofu init once."""
+  with _prepare_root_module(MODULE_DIR) as stage_dir:
+    tf = tftest.TerraformTest(
+        stage_dir,
+        binary=os.environ.get("TERRAFORM", "terraform"),
+    )
+    tf.setup(upgrade=True)
+    try:
+      yield tf
+    finally:
+      del tf
 
 
 @pytest.mark.parametrize(
@@ -67,6 +47,8 @@ def initialized_tf(
     [
         ("eu_default_ew4", "eu", "europe-west4", None),
         ("eu_override_us_central1", "eu", "europe-west4", "us-central1"),
+        ("eu_empty_override", "eu", "europe-west1", ""),
+        ("eu_empty_region", "eu", "", None),
         ("us_default_use1", "us", "us-east1", None),
         ("global_default_ew4", "global", "europe-west4", None),
     ],
