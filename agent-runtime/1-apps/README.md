@@ -44,7 +44,7 @@ agent_gateway_ids = {
 }
 ```
 
-An egress gateway only lets the agent reach destinations it is authorized for. Grant that authorization in the `ge-agent-platform` stage, naming the agent by the `agent_identity` output of this stage.
+An egress gateway only lets the agent reach destinations it is authorized for. Grant that authorization in the `ge-agent-platform` stage, naming the agent by the `agent_identity` output of this stage. When this stage deploys in a different project from `ge-agent-platform`, add this project's numeric project number (`var.number`) to `var.agent_gateway_config.consumer_project_numbers` in `ge-agent-platform/1-apps` so the Vertex AI service agent can read the gateway during deployment.
 
 > [!IMPORTANT]
 > PSC-I and Agent Gateway are mutually exclusive. The API rejects `psc_interface_config` and `agent_gateway_config` together. Setting `var.agent_gateway_ids` therefore turns PSC-I off, and the agent reaches your VPC through the connectivity template of the gateway instead of through its own network attachment.

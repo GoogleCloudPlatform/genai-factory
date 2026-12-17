@@ -85,8 +85,9 @@ variable "access_policies" {
 }
 
 variable "agent_gateway_config" {
-  description = "Agent Gateway configuration including VPC connectivity and authorization extensions."
+  description = "Agent Gateway configuration including VPC connectivity, authorization extensions, and consumer projects."
   type = object({
+    consumer_project_numbers = optional(list(string), [])
     egress = optional(object({
       iap = optional(object({
         fail_open = optional(bool, false)
@@ -119,6 +120,16 @@ variable "agent_gateway_config" {
   })
   nullable = false
   default  = {}
+
+  validation {
+    condition = alltrue([
+      for n in coalesce(
+        var.agent_gateway_config.consumer_project_numbers, []
+      ) :
+      can(regex("^[0-9]+$", n))
+    ])
+    error_message = "Each 'consumer_project_numbers' element must be a numeric project number."
+  }
 
   validation {
     condition = (

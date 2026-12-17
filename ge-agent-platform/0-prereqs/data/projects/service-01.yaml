@@ -125,7 +125,8 @@ iam_by_principals:
     - roles/secretmanager.viewer
 
 # Delegated grant: iac-rw can set project IAM, but the condition limits it to
-# granting the Antigravity custom role and the Agentspace Restricted User role.
+# granting the Antigravity custom role, the Agentspace Restricted User role,
+# and Network Services Viewer for cross-project Agent Gateway consumers.
 iam_bindings:
   iac_rw_project_iam_delegated:
     members:
@@ -137,4 +138,5 @@ iam_bindings:
       expression: >-
         api.getAttribute('iam.googleapis.com/modifiedGrantsByRole',
         []).hasOnly(['roles/discoveryengine.agentspaceRestrictedUser',
+        'roles/networkservices.viewer',
         'projects/${projects["service-01"]}/roles/discoveryengineUserBusinessAiCodeOnly'])
