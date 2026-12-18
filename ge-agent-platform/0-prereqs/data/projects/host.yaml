@@ -35,11 +35,16 @@ iam_by_principals:
     # Agent Gateway: allows the connectivity template to validate the target
     # VPC, its subnets and the network attachment on create and update
     - roles/networkconnectivity.consumerNetworkAdmin
-    - roles/networkconnectivity.regionalEndpointAdmin
   $iam_principals:service_agents/service-01/agentgateway:
     # Agent Gateway: allows the service agent to use the host project subnet
     # for the network attachment and connect the PSC-I to route egress traffic
     - roles/compute.networkUser
-    # Agent Gateway: allows the service agent peer with private Cloud DNS zones
-    # in the host project.
+    # Agent Gateway: allows the service agent to read the target VPC network
+    # when validating connectivity templates with DNS peering
+    - roles/compute.networkViewer
+    # Agent Gateway: allows the service agent to peer with private Cloud DNS
+    # zones in the host project
     - roles/dns.peer
+    # Agent Gateway: allows the service agent to list Cloud DNS managed zones
+    # in the host project when validating DNS peering configuration
+    - roles/dns.reader
