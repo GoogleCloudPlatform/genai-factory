@@ -19,7 +19,8 @@ locals {
   # while an assistant needs multi-regional templates in the app location (or
   # var.model_armor_location when var.location is 'global', since Model Armor
   # has no global endpoint). The directions the gateway binds therefore follow
-  # var.region, everything else coalesce(var.model_armor_location, var.location).
+  # local.agent_gateway_region, and everything else follows
+  # coalesce(var.model_armor_location, var.location).
   modelarmor_assistant_directions = flatten([
     for app in values(var.gemini_enterprise_apps) : compact([
       app.assistant.model_armor.user_prompt_direction,
@@ -43,7 +44,7 @@ locals {
     for k, v in var.model_armor_templates : k => merge(v, {
       location = (
         contains(local.modelarmor_gateway_directions, k)
-        ? var.region
+        ? local.agent_gateway_region
         : coalesce(var.model_armor_location, var.location)
       )
     })

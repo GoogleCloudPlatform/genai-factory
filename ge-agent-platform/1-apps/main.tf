@@ -112,6 +112,16 @@ locals {
               ? null
               : lookup(local._svc_registry_ids, rv.endpoint_id, rv.endpoint_id)
             )
+            location = (
+              rv.location != null
+              ? rv.location
+              : !rv.registry && (rv.agent_id != null || rv.endpoint_id != null || rv.mcp_server_id != null)
+              ? try(
+                local.agent_registry_services[coalesce(rv.agent_id, rv.endpoint_id, rv.mcp_server_id)].location,
+                local.agent_gateway_region
+              )
+              : null
+            )
             mcp_server_id = (
               rv.mcp_server_id == null
               ? null
@@ -124,10 +134,12 @@ locals {
     }
   }
 
+  agent_gateway_region = coalesce(var.agent_gateway_region, var.region)
+
   agent_registry_uris = {
     eu       = "${local._agent_registry_uri_prefix}/eu"
     global   = "${local._agent_registry_uri_prefix}/global"
-    regional = "${local._agent_registry_uri_prefix}/${var.region}"
+    regional = "${local._agent_registry_uri_prefix}/${local.agent_gateway_region}"
     us       = "${local._agent_registry_uri_prefix}/us"
   }
 
@@ -142,7 +154,7 @@ locals {
         ? file("${path.module}/${v.content}")
         : (fileexists(v.content) ? file(v.content) : v.content)
       )
-      location = coalesce(v.location, var.region)
+      location = coalesce(v.location, local.agent_gateway_region)
       spec_type = (
         v.content == null
         ? "NO_SPEC"
