@@ -185,7 +185,7 @@ values:
     condition:
       - description: Automation service account delegated grants.
         expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/discoveryengine.agentspaceRestrictedUser',
-          'projects/your-prefix-gf-geap-0/roles/discoveryengineUserBusinessAiCodeOnly'])
+          'roles/networkservices.viewer', 'projects/your-prefix-gf-geap-0/roles/discoveryengineUserBusinessAiCodeOnly'])
         title: iac_rw_delegated_grants
     members:
       - serviceAccount:iac-rw@your-prefix-gf-geap-0.iam.gserviceaccount.com
