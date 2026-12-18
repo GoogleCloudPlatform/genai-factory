@@ -48,6 +48,12 @@ module "build-bucket" {
   location      = var.region
   versioning    = true
   force_destroy = !var.enable_deletion_protection
+  lifecycle_rules = {
+    expire_noncurrent = {
+      action    = { type = "Delete" }
+      condition = { days_since_noncurrent_time = 30 }
+    }
+  }
 }
 
 resource "google_discovery_engine_data_store" "datastore" {
