@@ -16,11 +16,31 @@
 # with the CXAS SCRAPI cxas CLI. They are published to the build bucket so
 # CI/CD pipelines can deploy apps without reading Terraform state.
 # - environment.json: values CX Agent Studio substitutes for $env_var
-#   placeholders at import time (data stores, toolsets).
+#   placeholders at import time (data stores, toolsets, redaction templates,
+#   BigQuery dataset, audio bucket).
 # - overlay/: platform-owned toolsets (private connectivity and TLS trust),
 #   copied over the agent export before deploying.
 
 locals {
+  _kit_env_logging = merge(
+    local.redaction.enabled ? {
+      redactionConfig = {
+        deidentifyTemplate = local.redaction.deidentify_template
+        inspectTemplate    = local.redaction.inspect_template
+      }
+    } : {},
+    local.bigquery_export.enabled ? {
+      bigqueryExportSettings = {
+        dataset = local.bigquery_export.dataset
+        project = local.bigquery_export.project
+      }
+    } : {},
+    local.audio_recording.gcs_bucket == null ? {} : {
+      audioRecordingConfig = {
+        gcsBucket = local.audio_recording.gcs_bucket
+      }
+    }
+  )
   # Platform-owned toolset files, in the agent export format.
   _kit_toolset_files = merge(
     {
@@ -63,6 +83,7 @@ locals {
     for app, config in var.agents_configs : app => merge(
       {
         "environment.json" = jsonencode({
+          app = { loggingSettings = local._kit_env_logging }
           tools = {
             for tool, data_store in local.app_data_store_tools[app] : tool => {
               dataStoreTool = {

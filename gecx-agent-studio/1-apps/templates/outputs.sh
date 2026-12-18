@@ -15,7 +15,7 @@ CXAS="uvx --from cxas-scrapi==$${CXAS_SCRAPI_VERSION:-1.11.0} cxas --no-input"
 echo "Ingesting data store: ${ds_id}..."
 uv run scripts/kb_ingest.py \
   "$(dirname "${ds_config.schema_path}")" \
-  ${bucket_url_build}/kb/${ds_id} \
+  ${bucket_url_kb}/${ds_id} \
   ${ds_config.name}
 %{ endfor ~}
 

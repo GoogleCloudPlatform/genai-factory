@@ -28,6 +28,16 @@ locals {
       if endpoint_config.create_lb
     }
   ]...)
+  # The namespace where the sample Cloud Run service is registered, if any.
+  run_namespace = (
+    var.cloud_run_config.enable &&
+    contains(
+      keys(var.service_directory_configs),
+      var.cloud_run_config.service_directory_namespace
+    )
+    ? var.cloud_run_config.service_directory_namespace
+    : null
+  )
   vpc_number = join("/", [
     "projects",
     var.networking_config.host_project_number,
@@ -47,7 +57,7 @@ module "service_directory" {
   location   = var.region
   name       = each.key
   services = merge(
-    {
+    each.key != local.run_namespace ? {} : {
       run = {
         endpoints = ["run-01"]
         metadata  = {}
@@ -62,9 +72,9 @@ module "service_directory" {
     }
   )
   endpoint_config = merge(
-    {
+    each.key != local.run_namespace ? {} : {
       "run/run-01" = {
-        address  = module.address-ilb.internal_addresses["ilb-01"].address
+        address  = module.address-ilb[0].internal_addresses["ilb-01"].address
         port     = 443
         network  = local.vpc_number
         metadata = {}

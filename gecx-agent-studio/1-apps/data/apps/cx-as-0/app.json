@@ -13,6 +13,16 @@
     "Prompt Guardrail Default"
   ],
   "loggingSettings": {
+    "redactionConfig": {
+      "enableRedaction": true,
+      "inspectTemplate": "$env_var",
+      "deidentifyTemplate": "$env_var"
+    },
+    "bigqueryExportSettings": {
+      "enabled": true,
+      "project": "$env_var",
+      "dataset": "$env_var"
+    },
     "cloudLoggingSettings": {
       "enableCloudLogging": true
     }

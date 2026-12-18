@@ -1,0 +1,86 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Sample production settings. Copy to terraform.tfvars and adapt.
+# Values coming from 0-prereqs are in terraform.auto.tfvars.
+
+agents_configs = {
+  cx-as-0 = {
+    supported_languages = ["en-US"]
+    timezone            = "Europe/Rome"
+  }
+}
+
+# Origins that tools can call directly (tools using Service Directory are
+# not affected). Keep the list as short as possible.
+ces_security_settings = {
+  allowed_origins   = []
+  enforcement_scope = "ALWAYS"
+}
+
+cloud_run_config = {
+  # Your own domain, used for the internal certificate (run.<domain>).
+  cert_common_name = "example.com"
+  # Set to false if you don't need the sample Cloud Run tool backend.
+  enable = true
+}
+
+data_governance_config = {
+  audio_recording = {
+    # Enable for voice agents, if your policies allow recording.
+    enabled        = false
+    retention_days = 30
+  }
+  bigquery_export = {
+    enabled = true
+    # Retention of the exported conversations (partition expiration).
+    retention_days = 30
+  }
+  # Align with your data retention policy (default: 365 days).
+  conversation_retention_days = 90
+  # Customer-managed encryption keys, provisioned in advance.
+  # encryption_keys = {
+  #   bigquery         = "projects/KMS_PROJECT/locations/europe/keyRings/KEYRING/cryptoKeys/KEY"
+  #   discovery_engine = "projects/KMS_PROJECT/locations/europe/keyRings/KEYRING/cryptoKeys/KEY"
+  #   storage          = "projects/KMS_PROJECT/locations/europe-west1/keyRings/KEYRING/cryptoKeys/KEY"
+  # }
+  redaction = {
+    enabled = true
+    # Or reference your organization's DLP templates:
+    # inspect_template    = "projects/PROJECT/locations/europe/inspectTemplates/TEMPLATE"
+    # deidentify_template = "projects/PROJECT/locations/europe/deidentifyTemplates/TEMPLATE"
+  }
+}
+
+enable_deletion_protection = true
+
+# Replace the sample on-premises endpoint with your own services, or set
+# endpoints and services to {} if you don't need on-premises connectivity.
+service_directory_configs = {
+  example-com = {
+    cloud_dns_domain = "example.com"
+    endpoints = {
+      "onprem/onprem-01" = {
+        address = "10.0.0.2"
+        port    = 443
+      }
+    }
+    services = {
+      onprem = {
+        endpoints    = ["onprem-01"]
+        openapi_spec = "data/onprem/openapi-spec.yaml"
+      }
+    }
+  }
+}

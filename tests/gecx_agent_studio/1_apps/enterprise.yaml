@@ -1,0 +1,487 @@
+---
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_bigquery_table.conversations["cx-as-0"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_analytics
+    deletion_policy: DELETE
+    deletion_protection: false
+    description: Conversation history of the cx-as-0 CX Agent Studio app, one row
+      per turn. Written by CX Agent Studio.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration:
+      - kms_key_name: projects/kms-prj/locations/europe/keyRings/cx/cryptoKeys/bq
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema: '[{"mode":"REQUIRED","name":"project_id","type":"STRING"},{"mode":"NULLABLE","name":"location","type":"STRING"},{"mode":"NULLABLE","name":"app_id","type":"STRING"},{"mode":"NULLABLE","name":"app_version_id","type":"STRING"},{"mode":"NULLABLE","name":"deployment_id","type":"STRING"},{"mode":"NULLABLE","name":"study_id","type":"STRING"},{"mode":"NULLABLE","name":"study_arm_id","type":"STRING"},{"mode":"REQUIRED","name":"conversation_id","type":"STRING"},{"mode":"REQUIRED","name":"turn_index","type":"INTEGER"},{"mode":"REQUIRED","name":"create_time","type":"TIMESTAMP"},{"fields":[{"mode":"NULLABLE","name":"role","type":"STRING"},{"mode":"NULLABLE","name":"event_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"chunks","type":"JSON"}],"mode":"REPEATED","name":"messages","type":"RECORD"},{"fields":[{"mode":"NULLABLE","name":"name","type":"STRING"},{"mode":"NULLABLE","name":"start_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"end_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"attributes","type":"JSON"},{"mode":"NULLABLE","name":"child_spans","type":"JSON"}],"mode":"REPEATED","name":"root_spans","type":"RECORD"}]'
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: cx-as-0
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning:
+      - expiration_ms: 34560000000
+        field: create_time
+        require_partition_filter:
+        type: DAY
+    view: []
+  google_bigquery_table.conversations["cx-as-1"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_analytics
+    deletion_policy: DELETE
+    deletion_protection: false
+    description: Conversation history of the cx-as-1 CX Agent Studio app, one row
+      per turn. Written by CX Agent Studio.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration:
+      - kms_key_name: projects/kms-prj/locations/europe/keyRings/cx/cryptoKeys/bq
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema: '[{"mode":"REQUIRED","name":"project_id","type":"STRING"},{"mode":"NULLABLE","name":"location","type":"STRING"},{"mode":"NULLABLE","name":"app_id","type":"STRING"},{"mode":"NULLABLE","name":"app_version_id","type":"STRING"},{"mode":"NULLABLE","name":"deployment_id","type":"STRING"},{"mode":"NULLABLE","name":"study_id","type":"STRING"},{"mode":"NULLABLE","name":"study_arm_id","type":"STRING"},{"mode":"REQUIRED","name":"conversation_id","type":"STRING"},{"mode":"REQUIRED","name":"turn_index","type":"INTEGER"},{"mode":"REQUIRED","name":"create_time","type":"TIMESTAMP"},{"fields":[{"mode":"NULLABLE","name":"role","type":"STRING"},{"mode":"NULLABLE","name":"event_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"chunks","type":"JSON"}],"mode":"REPEATED","name":"messages","type":"RECORD"},{"fields":[{"mode":"NULLABLE","name":"name","type":"STRING"},{"mode":"NULLABLE","name":"start_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"end_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"attributes","type":"JSON"},{"mode":"NULLABLE","name":"child_spans","type":"JSON"}],"mode":"REPEATED","name":"root_spans","type":"RECORD"}]'
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: cx-as-1
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning:
+      - expiration_ms: 34560000000
+        field: create_time
+        require_partition_filter:
+        type: DAY
+    view: []
+  google_ces_app.gecx_as_app["cx-as-0"]:
+    app_id: cx-as-0
+    audio_processing_config:
+      - ambient_sound_config: []
+        barge_in_config: []
+        custom_voice_samples: []
+        inactivity_timeout:
+        synthesize_speech_configs:
+          - instruction: ''
+            language_code: en-US
+            model: ''
+            speaking_rate:
+            voice: ''
+    client_certificate_settings: []
+    data_store_settings: []
+    default_channel_profile: []
+    deletion_policy: DELETE
+    description: A sample Gemini Enterprise for CX application.
+    display_name: cx-as-0
+    error_handling_settings: []
+    evaluation_metrics_thresholds: []
+    global_instruction:
+    guardrails:
+    language_settings:
+      - default_language_code: en-US
+        enable_multilingual_support: false
+        fallback_action:
+        supported_language_codes: []
+    location: eu
+    locked: true
+    logging_settings:
+      - audio_recording_config:
+          - gcs_bucket: gs://prefix-cx-as-0-audio
+            gcs_path_prefix: $project/$location/$app/$date/$session/
+        bigquery_export_settings:
+          - dataset: cx_analytics
+            enabled: true
+            project: your-project
+        cloud_logging_settings:
+          - enable_cloud_logging: true
+        conversation_logging_settings:
+          - disable_conversation_logging: false
+            retention_window: 7776000s
+        metric_analysis_settings: []
+        redaction_config:
+          - deidentify_template: projects/your-project/locations/europe/deidentifyTemplates/corp-deidentify
+            enable_redaction: true
+            inspect_template: projects/your-project/locations/europe/inspectTemplates/corp-inspect
+        required_recording_consent:
+    metadata:
+    model_settings: []
+    pinned:
+    project: your-project
+    root_agent:
+    time_zone_settings:
+      - time_zone: Europe/Rome
+    timeouts:
+    tool_execution_mode: PARALLEL
+    variable_declarations: []
+    vpc_sc_settings: []
+  google_ces_app.gecx_as_app["cx-as-1"]:
+    app_id: cx-as-1
+    audio_processing_config:
+      - ambient_sound_config: []
+        barge_in_config: []
+        custom_voice_samples: []
+        inactivity_timeout:
+        synthesize_speech_configs:
+          - instruction: ''
+            language_code: en-US
+            model: ''
+            speaking_rate: 1
+            voice: ''
+          - instruction: ''
+            language_code: it-IT
+            model: ''
+            speaking_rate: 1
+            voice: ''
+    client_certificate_settings: []
+    data_store_settings: []
+    default_channel_profile: []
+    deletion_policy: DELETE
+    description: A sample Gemini Enterprise for CX application.
+    display_name: cx-as-1
+    error_handling_settings: []
+    evaluation_metrics_thresholds: []
+    global_instruction:
+    guardrails:
+    language_settings:
+      - default_language_code: en-US
+        enable_multilingual_support: false
+        fallback_action:
+        supported_language_codes:
+          - it-IT
+    location: eu
+    locked: false
+    logging_settings:
+      - audio_recording_config:
+          - gcs_bucket: gs://prefix-cx-as-0-audio
+            gcs_path_prefix: $project/$location/$app/$date/$session/
+        bigquery_export_settings:
+          - dataset: cx_analytics
+            enabled: true
+            project: your-project
+        cloud_logging_settings:
+          - enable_cloud_logging: true
+        conversation_logging_settings:
+          - disable_conversation_logging: false
+            retention_window: 7776000s
+        metric_analysis_settings: []
+        redaction_config:
+          - deidentify_template: projects/your-project/locations/europe/deidentifyTemplates/corp-deidentify
+            enable_redaction: true
+            inspect_template: projects/your-project/locations/europe/inspectTemplates/corp-inspect
+        required_recording_consent:
+    metadata:
+    model_settings: []
+    pinned:
+    project: your-project
+    root_agent:
+    time_zone_settings:
+      - time_zone: Europe/Rome
+    timeouts:
+    tool_execution_mode: PARALLEL
+    variable_declarations: []
+    vpc_sc_settings: []
+  google_ces_security_settings.default[0]:
+    endpoint_control_policy:
+      - allowed_origins:
+          - https://api.example.com
+        enforcement_scope: VPCSC_ONLY
+    location: eu
+    project: your-project
+    timeouts:
+  google_discovery_engine_data_store.datastore["cx-as-0"]:
+    acl_enabled:
+    content_config: CONTENT_REQUIRED
+    create_advanced_site_search: false
+    data_store_id: cx-as-0-ds
+    deletion_policy: DELETE
+    display_name: cx-as-0 datastore
+    document_processing_config:
+      - chunking_config:
+          - layout_based_chunking_config:
+              - chunk_size: 500
+                include_ancestor_headings: true
+        default_parsing_config:
+          - digital_parsing_config: []
+            layout_parsing_config:
+              - enable_get_processed_document:
+                enable_image_annotation: true
+                enable_llm_layout_parsing:
+                enable_table_annotation: true
+                exclude_html_classes:
+                exclude_html_elements:
+                exclude_html_ids:
+                structured_content_types:
+            ocr_parsing_config: []
+        parsing_config_overrides: []
+    industry_vertical: GENERIC
+    kms_key_name: projects/kms-prj/locations/europe/keyRings/cx/cryptoKeys/de
+    location: eu
+    project: your-project
+    skip_default_schema_creation: true
+    solution_types:
+      - SOLUTION_TYPE_CHAT
+    timeouts:
+  google_discovery_engine_schema.datastore["cx-as-0"]:
+    data_store_id: cx-as-0-ds
+    deletion_policy: DELETE
+    json_schema: '{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"brand_code":{"dynamicFacetable":false,"indexable":true,"retrievable":true,"searchable":false,"type":"string"},"title":{"keyPropertyMapping":"title","retrievable":true,"type":"string"},"url":{"dynamicFacetable":false,"indexable":false,"retrievable":true,"searchable":false,"type":"string"}},"type":"object"}'
+    location: eu
+    project: your-project
+    schema_id: cx-as-0-kb-schema
+    timeouts:
+  google_storage_bucket_object.deployment_kit["cx-as-0/environment.json"]:
+    bucket: prefix-cx-as-0-build
+    cache_control:
+    content_disposition:
+    content_encoding:
+    content_language:
+    content_type: application/json
+    contexts: []
+    customer_encryption: []
+    deletion_policy: DELETE
+    detect_md5hash:
+    event_based_hold:
+    force_empty_content_type:
+    metadata:
+    name: kits/cx-as-0/environment.json
+    retention: []
+    source:
+    source_md5hash:
+    temporary_hold:
+    timeouts:
+  google_storage_bucket_object.deployment_kit["cx-as-1/environment.json"]:
+    bucket: prefix-cx-as-0-build
+    cache_control:
+    content_disposition:
+    content_encoding:
+    content_language:
+    content_type: application/json
+    contexts: []
+    customer_encryption: []
+    deletion_policy: DELETE
+    detect_md5hash:
+    event_based_hold:
+    force_empty_content_type:
+    metadata:
+    name: kits/cx-as-1/environment.json
+    retention: []
+    source:
+    source_md5hash:
+    temporary_hold:
+    timeouts:
+  module.audio-bucket[0].google_storage_bucket.bucket[0]:
+    autoclass: []
+    cors: []
+    custom_placement_config: []
+    default_event_based_hold:
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_object_retention:
+    encryption:
+      - customer_managed_encryption_enforcement_config: []
+        customer_supplied_encryption_enforcement_config: []
+        default_kms_key_name: projects/kms-prj/locations/europe-west1/keyRings/cx/cryptoKeys/gcs
+        google_managed_encryption_enforcement_config: []
+    force_destroy: true
+    hierarchical_namespace: []
+    ip_filter: []
+    labels:
+    lifecycle_rule:
+      - action:
+          - storage_class: ''
+            type: Delete
+        condition:
+          - age: 90
+            created_before: ''
+            custom_time_before: ''
+            days_since_custom_time:
+            days_since_noncurrent_time:
+            matches_prefix: []
+            matches_storage_class: []
+            matches_suffix: []
+            noncurrent_time_before: ''
+            num_newer_versions:
+            send_age_if_zero:
+            send_days_since_custom_time_if_zero:
+            send_days_since_noncurrent_time_if_zero:
+            send_num_newer_versions_if_zero:
+            size_above_bytes:
+            size_below_bytes:
+    location: EUROPE-WEST1
+    logging: []
+    name: prefix-cx-as-0-audio
+    project: your-project
+    public_access_prevention: enforced
+    requester_pays:
+    retention_policy: []
+    storage_class: STANDARD
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+    uniform_bucket_level_access: true
+    versioning:
+      - enabled: false
+  module.build-bucket.google_storage_bucket.bucket[0]:
+    autoclass: []
+    cors: []
+    custom_placement_config: []
+    default_event_based_hold:
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_object_retention:
+    encryption:
+      - customer_managed_encryption_enforcement_config: []
+        customer_supplied_encryption_enforcement_config: []
+        default_kms_key_name: projects/kms-prj/locations/europe-west1/keyRings/cx/cryptoKeys/gcs
+        google_managed_encryption_enforcement_config: []
+    force_destroy: true
+    hierarchical_namespace: []
+    ip_filter: []
+    labels:
+    lifecycle_rule:
+      - action:
+          - storage_class: ''
+            type: Delete
+        condition:
+          - age:
+            created_before: ''
+            custom_time_before: ''
+            days_since_custom_time:
+            days_since_noncurrent_time: 30
+            matches_prefix: []
+            matches_storage_class: []
+            matches_suffix: []
+            noncurrent_time_before: ''
+            num_newer_versions:
+            send_age_if_zero:
+            send_days_since_custom_time_if_zero:
+            send_days_since_noncurrent_time_if_zero:
+            send_num_newer_versions_if_zero:
+            size_above_bytes:
+            size_below_bytes:
+    location: EUROPE-WEST1
+    logging: []
+    name: prefix-cx-as-0-build
+    project: your-project
+    public_access_prevention: enforced
+    requester_pays:
+    retention_policy: []
+    storage_class: STANDARD
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+    uniform_bucket_level_access: true
+    versioning:
+      - enabled: true
+  module.kb-bucket.google_storage_bucket.bucket[0]:
+    autoclass: []
+    cors: []
+    custom_placement_config: []
+    default_event_based_hold:
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_object_retention:
+    encryption:
+      - customer_managed_encryption_enforcement_config: []
+        customer_supplied_encryption_enforcement_config: []
+        default_kms_key_name: projects/kms-prj/locations/europe-west1/keyRings/cx/cryptoKeys/gcs
+        google_managed_encryption_enforcement_config: []
+    force_destroy: true
+    hierarchical_namespace: []
+    ip_filter: []
+    labels:
+    lifecycle_rule: []
+    location: EUROPE-WEST1
+    logging: []
+    name: prefix-cx-as-0-kb
+    project: your-project
+    public_access_prevention: enforced
+    requester_pays:
+    retention_policy: []
+    storage_class: STANDARD
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+    uniform_bucket_level_access: true
+    versioning:
+      - enabled: true
+
+counts:
+  google_bigquery_table: 2
+  google_ces_app: 2
+  google_ces_security_settings: 1
+  google_discovery_engine_data_store: 1
+  google_discovery_engine_schema: 1
+  google_storage_bucket: 3
+  google_storage_bucket_object: 2
+  modules: 3
+  resources: 12
+
+outputs:
+  apps:
+    cx-as-0:
+      console_url: https://ces.cloud.google.com/projects/your-project/locations/eu/apps/cx-as-0
+      name: projects/your-project/locations/eu/apps/cx-as-0
+    cx-as-1:
+      console_url: https://ces.cloud.google.com/projects/your-project/locations/eu/apps/cx-as-1
+      name: projects/your-project/locations/eu/apps/cx-as-1
+  buckets:
+    audio: prefix-cx-as-0-audio
+    build: prefix-cx-as-0-build
+    kb: prefix-cx-as-0-kb
+  commands: __missing__
+  data_governance:
+    bigquery_export:
+      dataset: cx_analytics
+      enabled: true
+      project: your-project
+      retention_days: 400
+      tables:
+        cx-as-0: cx-as-0
+        cx-as-1: cx-as-1
+    redaction:
+      deidentify_template: projects/your-project/locations/europe/deidentifyTemplates/corp-deidentify
+      enabled: true
+      inspect_template: projects/your-project/locations/europe/inspectTemplates/corp-inspect
+    retention: 7776000s
+  datastores: __missing__
+  deployment_kits:
+    cx-as-0: gs://prefix-cx-as-0-build/kits/cx-as-0
+    cx-as-1: gs://prefix-cx-as-0-build/kits/cx-as-1
