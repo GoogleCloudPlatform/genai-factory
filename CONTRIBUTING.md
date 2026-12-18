@@ -20,7 +20,7 @@ Before opening or marking a pull request ready for review, ensure all applicable
 1. **Formatting, linting, and generated docs:** Regenerate modified stage README tables with `uv run tools/tfdoc.py <factory>/<stage>` (never edit `TFDOC` blocks manually) and confirm `uv run pre-commit run --all-files` passes.
 2. **Terraform plan inventories and unit tests:** Regenerate affected `tests/` inventory files (`uv run tools/plan_summary.py` followed by `uv run yamlfix`) and confirm `uv run pytest tests` passes (pass `-n4` to run 4 parallel workers, as in CI).
 3. **Live end-to-end (E2E) verification:** For Terraform, script, or sample-app changes, deploy and verify the updated factory in a fresh GCP test project as an end user would (for bugfixes, optionally compare against unmodified `master`), tear down both stages cleanly, and remove generated Stage 0 files. *(Not required for documentation, skill, or CI-tooling PRs.)*
-4. **Repository conventions & agent skills:** Follow this guide, [`AGENTS.md`](./AGENTS.md), and the target factory's `AGENTS.md`. If contributing with an AI coding agent, load the [`maintain-contributing`](./.agents/skills/maintain-contributing/SKILL.md) skill along with the matching factory and shared skills indexed in [`.agents/skills/README.md`](./.agents/skills/README.md).
+4. **Repository conventions & agent skills:** Follow this guide, [`AGENTS.md`](./AGENTS.md), and the target factory's `AGENTS.md`. If contributing with an AI coding agent, load the [`genai-factory-contributing`](./.agents/skills/genai-factory-contributing/SKILL.md) skill along with the matching factory and shared skills indexed in [`.agents/skills/README.md`](./.agents/skills/README.md).
 
 ## Diagrams
 
