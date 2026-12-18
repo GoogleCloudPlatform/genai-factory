@@ -1,70 +1,48 @@
-# Run these commands to complete the deployment.
-# Alternatively, deploy the agent through your CI/CD pipeline.
+# Run these commands to ingest the knowledge base documents and deploy the
+# agents with the CXAS SCRAPI cxas CLI. Alternatively, run the same steps
+# from your CI/CD pipeline. See the README for the prerequisites.
 
-# Get access token impersonating iac-rw SA
-export IMPERSONATE_SERVICE_ACCOUNT="${service_account_emails["service-01/iac-rw"]}"
+# Deploy as the automation service account (iac-rw).
+export IAC_SA="${iac_sa_email}"
+export CLOUDSDK_BILLING_QUOTA_PROJECT="${project_id}"
+CXAS_OAUTH_TOKEN="$${CXAS_OAUTH_TOKEN:-$(gcloud auth print-access-token \
+  --impersonate-service-account="$IAC_SA")}"
+export CXAS_OAUTH_TOKEN
+CXAS="uvx --from cxas-scrapi==$${CXAS_SCRAPI_VERSION:-1.11.0} cxas --no-input"
 
-# Cleanup
-rm -rf ./build
-
-# Ingest data stores
-%{ if length(datastores) > 0 ~}
-echo "Ingesting data stores"
+# Ingest the knowledge base documents (content pipeline)
 %{ for ds_id, ds_config in datastores ~}
 echo "Ingesting data store: ${ds_id}..."
-
-export DS_SOURCE_DIR=$(dirname "${ds_config.schema_path}")
-
-mkdir -p ./build/data_store_${ds_id}
-uv run scripts/agentutil.py data-store ingest \
-  "$DS_SOURCE_DIR" \
-  ./build/data_store_${ds_id} \
-  ${bucket_url_build} \
-  --ingest-to ${ds_config.name} \
-  --impersonate-service-account "$IMPERSONATE_SERVICE_ACCOUNT"
-%{ endfor ~}
-%{ endif ~}
-
-# Create and deploy agents
-echo "Creating and deploying agents"
-%{ for agent_id, agent_config in agents ~}
-echo "Creating and deploying agent: ${agent_id}..."
-
-# Build agent
-mkdir -p ./build/app/dist/${agent_id}
-cp -r ./data/apps/${agent_id} ./build/app/dist/${agent_id}/agent
-
-# Update Data Store references
-%{ for ds_name in agent_config.datastores ~}
-uv run scripts/agentutil.py ces agent replace-data-store \
-  "./build/app/dist/${agent_id}/agent" \
-  "kb_data_store" \
-  ${ds_name} \
-  --impersonate-service-account "$IMPERSONATE_SERVICE_ACCOUNT"
+uv run scripts/kb_ingest.py \
+  "$(dirname "${ds_config.schema_path}")" \
+  ${bucket_url_kb}/${ds_id} \
+  ${ds_config.name}
 %{ endfor ~}
 
-%{ if length(toolsets) > 0 ~}
-# Setup toolsets
-%{ for k,v in toolsets ~}
-uv run scripts/agentutil.py create-toolset \
-  "./build/app/dist/${agent_id}/agent" \
-  ${k} \
-  ${v.uri} \
-  --openapi-spec "${v.openapi_spec}" \%{ if try(length(v.allowed_ca_certs) > 0, false) }
-  --allowed-ca-certs "${join(",", v.allowed_ca_certs)}" \%{ endif }%{ if try(v.service_directory, null) != null }
-  --service-directory ${v.service_directory} \%{ endif }
-  --impersonate-service-account "$IMPERSONATE_SERVICE_ACCOUNT"
+# Build, verify and deploy the agents (using the Terraform deployment kit:
+# environment.json and platform toolsets). `cxas apps get` ensures the app
+# exists so `cxas push` cannot silently create an unmanaged app.
+%{ for app_id, app in agents ~}
+echo "Deploying agent: ${app_id}..."
+rm -rf ./build/${app_id} &&
+mkdir -p ./build &&
+gcloud storage cp --impersonate-service-account="$IAC_SA" \
+  -r ${app.kit_url} ./build/ &&
+cp -r ./data/apps/${app_id} ./build/${app_id}/agent &&
+cp -r ./build/${app_id}/overlay/. ./build/${app_id}/agent/ &&
+$CXAS lint \
+  --app-dir ./build/${app_id}/agent \
+  --env-file ./build/${app_id}/environment.json \
+  --validate-only &&
+$CXAS apps get ${app.app_name} &&
+$CXAS push \
+  --app-dir ./build/${app_id}/agent \
+  --to ${app.app_name} \
+  --env-file ./build/${app_id}/environment.json \
+  --project-id ${project_id} \
+  --location ${region_discovery_engine}
 
-%{ endfor ~}
-%{ endif ~}
-
-# Push the agent
-uv run scripts/agentutil.py ces agent push ./build/app/dist/${agent_id}/agent/ \
-  projects/${project_id}/locations/${region_discovery_engine}/apps/${agent_config.app_id} \
-  ${bucket_url_build} \
-  --impersonate-service-account "$IMPERSONATE_SERVICE_ACCOUNT"
-
-# To finalize the agent configuration go to
-# https://ces.cloud.google.com/projects/${project_id}/locations/${region_discovery_engine}/apps/${agent_config.app_id}
+# To test the agent go to
+# https://ces.cloud.google.com/${app.app_name}
 
 %{ endfor ~}

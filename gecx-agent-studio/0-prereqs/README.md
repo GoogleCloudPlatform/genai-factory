@@ -5,10 +5,13 @@ This stage is part of the `# Gemini Enterprise for Customer Experience (GECX) - 
 It performs the following tasks:
 
 - Sets up GCP projects.
-- Activates the required APIs.
-- Creates service accounts.
+- Activates the required APIs (including Certificate Authority Service, Sensitive Data Protection, and BigQuery).
+- Creates service accounts:
+  - `iac-rw`: used to run the [1-apps](../1-apps/README.md) stage (Terraform) and to deploy agents and data store documents.
+  - `gecx-as-0`: used by the sample Cloud Run tool backend (`roles/logging.logWriter` only).
 - Grants required roles to identities (users, service agents, and service accounts).
-- Creates the required networking stack by default (this can be disabled). The stack typically includes a host project, a Shared VPC, subnets, firewall policies and rules, and DNS response policies.
+- Enables versioning and public access prevention on the Terraform state bucket.
+- Creates the required networking stack by default (this can be disabled). The stack typically includes a host project, a Shared VPC, a subnet, a proxy-only subnet, and DNS response policies.
 
 This stage leverages the Cloud Foundation Fabric [project-factory module](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric/tree/master/modules/project-factory).
 

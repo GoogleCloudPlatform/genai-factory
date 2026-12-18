@@ -12,23 +12,45 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# By default, these values are overridden when you redeploy the app
-# by using agentutil. Update the ignore_changes in the google_ces_app resource
-# to fully manage and update the resource via terraform.
+# Conversational settings (languages, voice, time zone, tool execution mode)
+# are only used when the app is created: after that, the app export in
+# data/apps/<app id> controls them. Security and compliance settings
+# (logging, redaction, retention, exports, lock) are owned by Terraform.
 variable "agents_configs" {
-  description = "The CX Agent Studio Agents configurations."
+  description = "The CX Agent Studio apps configurations, keyed by app id."
   type = map(object({
+    # Data store tool name in the app export => key of var.datastores_configs
+    # or id of an existing data store. Defaults to { kb_data_store = <app id> }
+    # if a data store with the same key as the app exists.
+    data_store_tools            = optional(map(string))
     enable_cloud_logging        = optional(bool, true)
     enable_conversation_logging = optional(bool, true)
-    speaking_rate               = optional(number, 0)
-    supported_languages         = optional(list(string), ["en-US"])
-    timezone                    = optional(string, "Europe/Rome")
-    tool_execution_mode         = optional(string, "PARALLEL")
-    datastores                  = optional(list(string)) # Try to Lookup in datastores_configs map or ID of existing datastore configured somewhere else
+    # Lock the app against changes (e.g. from the console). The cxas CLI
+    # can't deploy to locked apps: unlock them for the deployment.
+    locked              = optional(bool, false)
+    speaking_rate       = optional(number)
+    supported_languages = optional(list(string), ["en-US"])
+    timezone            = optional(string, "Europe/Rome")
+    tool_execution_mode = optional(string, "PARALLEL")
   }))
   nullable = false
   default = {
     cx-as-0 = {}
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.agents_configs : length(v.supported_languages) > 0
+    ])
+    error_message = "Each app must support at least one language."
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.agents_configs : (
+        v.speaking_rate == null ||
+        try(v.speaking_rate >= 0.25 && v.speaking_rate <= 2, false)
+      )
+    ])
+    error_message = "speaking_rate must be null or in the range [0.25, 2.0]."
   }
 }
 
@@ -38,12 +60,45 @@ variable "bucket_name" {
   default     = null
 }
 
-variable "cloud_run_config" {
-  description = "The Cloud Run configuration."
+variable "ca_pool_name_suffix" {
+  description = "The name suffix of the CA pool issuing the internal load balancer certificate."
+  type        = string
+  nullable    = false
+  default     = "ca-pool-0"
+}
+
+variable "ces_security_settings" {
+  description = "The CX Agent Studio endpoint control policy: the only origins tools can call directly (tools using Service Directory are not affected). Set to null to leave it unmanaged. This resource cannot be deleted: on destroy it is only removed from the Terraform state."
   type = object({
-    cert_bundle_path  = optional(string, "data/cloud-run")
-    cert_common_name  = optional(string, "example.com")
-    cert_organization = optional(string, "ACME Examples, Inc")
+    allowed_origins   = optional(list(string), [])
+    enforcement_scope = optional(string, "ALWAYS")
+  })
+  default = {}
+  validation {
+    condition = (
+      var.ces_security_settings == null ||
+      contains(
+        ["ALWAYS", "VPCSC_ONLY"],
+        try(var.ces_security_settings.enforcement_scope, "")
+      )
+    )
+    error_message = "enforcement_scope must be either ALWAYS or VPCSC_ONLY."
+  }
+  validation {
+    condition = alltrue([
+      for o in try(var.ces_security_settings.allowed_origins, []) :
+      can(regex("^https?://[^/]+$", o))
+    ])
+    error_message = "Allowed origins must be in the form https://host[:port], without paths."
+  }
+}
+
+variable "cloud_run_config" {
+  description = "The sample private Cloud Run tool backend configuration."
+  type = object({
+    # The domain used for the internal certificate and the toolset URL
+    # (run.<cert_common_name>).
+    cert_common_name = optional(string, "example.com")
     containers = optional(map(any), {
       ai = {
         image = "us-docker.pkg.dev/cloudrun/container/hello"
@@ -55,27 +110,104 @@ variable "cloud_run_config" {
         }
       }
     })
+    enable                        = optional(bool, true)
     gpu_zonal_redundancy_disabled = optional(bool, null)
     ingress                       = optional(string, "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER")
     max_instance_count            = optional(number, 3)
     min_instance_count            = optional(number, 1)
     node_selector                 = optional(map(string), null)
-    service_invokers              = optional(list(string), [])
-    vpc_access_egress             = optional(string, "ALL_TRAFFIC")
-    vpc_access_tags               = optional(list(string), [])
+    # The key of var.service_directory_configs where to register the service.
+    service_directory_namespace = optional(string, "example-com")
+    service_invokers            = optional(list(string), [])
+    vpc_access_egress           = optional(string, "ALL_TRAFFIC")
+    vpc_access_tags             = optional(list(string), [])
   })
   nullable = false
   default  = {}
 }
 
+variable "data_governance_config" {
+  description = "Security and compliance settings owned by Terraform and enforced on all apps (PII redaction, BigQuery export, retention, optional audio recordings and CMEK)."
+  type = object({
+    audio_recording = optional(object({
+      enabled         = optional(bool, false)
+      gcs_path_prefix = optional(string)
+      retention_days  = optional(number, 30)
+    }), {})
+    bigquery_export = optional(object({
+      enabled = optional(bool, true)
+      # The id of an existing dataset in the project, in the EU (or US)
+      # multi-region matching var.region_discovery_engine, dedicated to the
+      # export. If null, a dataset is created.
+      dataset_id = optional(string)
+      # Partition expiration of the export tables (one per app). If null,
+      # exported conversations never expire.
+      retention_days = optional(number, 30)
+    }), {})
+    # If null, conversations are retained for 365 days.
+    conversation_retention_days = optional(number)
+    # Customer-managed encryption keys (CMEK). Keys and their IAM grants to
+    # the service agents must be provisioned in advance.
+    encryption_keys = optional(object({
+      bigquery         = optional(string)
+      discovery_engine = optional(string)
+      storage          = optional(string)
+    }), {})
+    llm_metrics_opted_out = optional(bool, false)
+    redaction = optional(object({
+      enabled = optional(bool, true)
+      # The ids of existing DLP templates. If null, templates are created.
+      deidentify_template = optional(string)
+      inspect_template    = optional(string)
+      info_types = optional(list(string), [
+        "CREDIT_CARD_NUMBER",
+        "CREDIT_CARD_TRACK_NUMBER",
+        "DATE_OF_BIRTH",
+        "EMAIL_ADDRESS",
+        "IBAN_CODE",
+        "PASSPORT",
+        "PERSON_NAME",
+        "PHONE_NUMBER",
+        "STREET_ADDRESS",
+        "SWIFT_CODE",
+      ])
+      min_likelihood = optional(string, "LIKELY")
+    }), {})
+  })
+  nullable = false
+  default  = {}
+  validation {
+    condition = (
+      var.data_governance_config.conversation_retention_days == null ||
+      try(var.data_governance_config.conversation_retention_days > 0, false)
+    )
+    error_message = "conversation_retention_days must be null or a positive number."
+  }
+  validation {
+    condition = (
+      var.data_governance_config.bigquery_export.retention_days == null ||
+      try(var.data_governance_config.bigquery_export.retention_days > 0, false)
+    )
+    error_message = "bigquery_export.retention_days must be null or a positive number."
+  }
+  validation {
+    condition = contains(
+      ["VERY_UNLIKELY", "UNLIKELY", "POSSIBLE", "LIKELY", "VERY_LIKELY"],
+      var.data_governance_config.redaction.min_likelihood
+    )
+    error_message = "redaction.min_likelihood must be a valid DLP likelihood."
+  }
+}
+
 variable "datastores_configs" {
   description = "The CX Agent Studio Datastores configurations."
   type = map(object({
-    industry_vertical            = optional(string, "GENERIC")
+    chunk_size                   = optional(number, 500)
     content_config               = optional(string, "CONTENT_REQUIRED")
-    solution_types               = optional(list(string), ["SOLUTION_TYPE_CHAT"])
-    skip_default_schema_creation = optional(bool, true)
+    industry_vertical            = optional(string, "GENERIC")
     schema_path                  = optional(string)
+    skip_default_schema_creation = optional(bool, true)
+    solution_types               = optional(list(string), ["SOLUTION_TYPE_CHAT"])
   }))
   nullable = false
   default = {
@@ -129,7 +261,7 @@ variable "region" {
 }
 
 variable "region_discovery_engine" {
-  description = "The GCP region where to deploy the data store and CX Agent Studio App."
+  description = "The multi-region where to deploy the data stores and the CX Agent Studio apps."
   type        = string
   nullable    = false
   default     = "eu"
@@ -141,7 +273,7 @@ variable "region_discovery_engine" {
   }
 }
 
-# Expected keys: service-01/gecx-as-0, service-01/gecx-as-build-0, service-01/iac-rw
+# Expected keys: service-01/gecx-as-0 and service-01/iac-rw.
 variable "service_account_emails" {
   description = "The service account emails. Each element is the email of the service account or the key of the map var.service_accounts."
   type        = map(string)
@@ -170,6 +302,10 @@ variable "service_directory_configs" {
     example-com = {
       cloud_dns_domain = "example.com"
       endpoints = {
+        # A sample endpoint reached through a hybrid NEG. In a new VPC this is
+        # the address of the sample internal load balancer, which emulates an
+        # on-premises service. Replace it with the address of your
+        # on-premises service.
         "onprem/onprem-01" = {
           address = "10.0.0.2"
           port    = 443
@@ -186,7 +322,7 @@ variable "service_directory_configs" {
 }
 
 variable "zones" {
-  description = "The three zones in the region in use."
+  description = "The three zones in the region in use (suffixes, e.g. b for europe-west1-b). They must exist in var.region."
   type        = list(string)
   nullable    = false
   default     = ["b", "c", "d"]
