@@ -33,8 +33,8 @@ module "cloud-run" {
     node_selector                 = var.cloud_run_config.node_selector
     vpc_access = {
       egress  = var.cloud_run_config.vpc_access_egress
-      network = var.networking_config.vpc
-      subnet  = var.networking_config.subnet
+      network = local.vpc
+      subnet  = local.subnetwork
       tags    = var.cloud_run_config.vpc_access_tags
     }
   }
@@ -53,6 +53,6 @@ module "cloud-run" {
   context = {
     iam_principals = local.iam_principals
     networks       = var.vpc_self_links
-    subnets        = var.subnet_self_links
+    subnets        = local._subnet_self_links
   }
 }

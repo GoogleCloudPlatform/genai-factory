@@ -57,13 +57,13 @@ module "psc_endpoint" {
     (var.name) = {
       global_access = true
       region        = var.region
-      subnetwork    = var.networking_config.subnet
+      subnetwork    = local.subnetwork
       target = (
         google_vertex_ai_endpoint_with_model_garden_deployment.model_garden.endpoint_config[0].private_service_connect_config[0].service_attachment
       )
     }
   }
   context = {
-    subnets = var.subnet_self_links
+    subnets = local._subnet_self_links
   }
 }

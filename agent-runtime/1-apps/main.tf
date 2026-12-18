@@ -13,6 +13,16 @@
 # limitations under the License.
 
 locals {
+  _subnet_self_links = {
+    for v in flatten([
+      for vpc, subnets in var.subnet_self_links : [
+        for k, link in coalesce(subnets, {}) : {
+          key  = "${vpc}/${k}"
+          link = link
+        }
+      ]
+    ]) : v.key => v.link
+  }
   agent_files = [
     for f in fileset(var.source_config.app_path, "**") : f
     if length(regexall("(?:^|/)(?:__pycache__|\\.venv|\\.DS_Store)(?:$|/)|\\.pyc$|\\.pyo$", f)) == 0
@@ -33,14 +43,19 @@ locals {
     var.networking_config.subnet == null
     ? null
     : lookup(
-      var.subnet_self_links,
-      var.networking_config.subnet,
+      local._subnet_self_links,
+      trimprefix(var.networking_config.subnet, "$subnets:"),
       var.networking_config.subnet
     )
   )
   use_agent_gateways = (
     var.agent_gateway_ids.egress != null
     || var.agent_gateway_ids.ingress != null
+  )
+  vpc = lookup(
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
   )
   tar_gz_file_name = "${sha1(join("", [
     for f in local.agent_files
@@ -152,8 +167,20 @@ module "agent" {
     network_attachment_id = local.enable_psc_i ? local.network_attachment_id : null
     dns_peering_configs = local.enable_psc_i ? {
       for k, v in var.dns_peering_configs : k => {
-        target_network_name = coalesce(v.target_network_name, basename(var.networking_config.vpc))
-        target_project_id   = coalesce(v.target_project_id, split("/", var.networking_config.vpc)[1])
+        target_network_name = coalesce(
+          v.target_network_name,
+          basename(local.vpc)
+        )
+        target_project_id = coalesce(
+          v.target_project_id,
+          try(
+            split(
+              "/",
+              trimprefix(local.vpc, "https://www.googleapis.com/compute/v1/")
+            )[1],
+            null
+          )
+        )
       }
     } : {}
   }

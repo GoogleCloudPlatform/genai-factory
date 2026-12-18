@@ -45,8 +45,8 @@ module "cloud_run_ingestion" {
   revision = {
     vpc_access = {
       egress  = var.cloud_run_configs.ingestion.vpc_access_egress
-      network = var.networking_config.vpc
-      subnet  = var.networking_config.subnet
+      network = local.vpc
+      subnet  = local.subnetwork
       tags    = var.cloud_run_configs.ingestion.vpc_access_tags
     }
   }
@@ -61,7 +61,7 @@ module "cloud_run_ingestion" {
   context = {
     iam_principals = local.iam_principals
     networks       = var.vpc_self_links
-    subnets        = var.subnet_self_links
+    subnets        = local._subnet_self_links
   }
 }
 

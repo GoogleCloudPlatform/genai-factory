@@ -53,7 +53,7 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [networking_config](variables.tf#L226) | The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links. | <code title="object&#40;&#123;&#10;  subnet &#61; string&#10;  vpc    &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [networking_config](variables.tf#L226) | The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links. | <code title="object&#40;&#123;&#10;  subnet &#61; string&#10;  vpc    &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [project_id](variables.tf#L235) | The id of the project where to create the resources. | <code>string</code> | ✓ |  |
 | [region](variables.tf#L241) | The GCP region where to deploy the resources. | <code>string</code> | ✓ |  |
 | [service_account_emails](variables.tf#L248) | The service account emails. Each element is the email of the service account or the key of the map var.service_accounts. | <code>map&#40;string&#41;</code> | ✓ |  |
@@ -67,7 +67,7 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 | [model_garden_config](variables.tf#L200) | The Vertex AI Model Garden deployment configuration. | <code title="object&#40;&#123;&#10;  accept_eula           &#61; optional&#40;bool, true&#41;&#10;  hugging_face_model_id &#61; optional&#40;string&#41;&#10;  machine_spec &#61; optional&#40;object&#40;&#123;&#10;    accelerator_count &#61; optional&#40;number, 1&#41;&#10;    accelerator_type  &#61; optional&#40;string, &#34;NVIDIA_L4&#34;&#41;&#10;    machine_type      &#61; optional&#40;string, &#34;g2-standard-12&#34;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;  max_replica_count    &#61; optional&#40;number, 1&#41;&#10;  min_replica_count    &#61; optional&#40;number, 1&#41;&#10;  publisher_model_name &#61; optional&#40;string, &#34;publishers&#47;google&#47;models&#47;gemma3&#64;gemma-3-1b-it&#34;&#41;&#10;  spot                 &#61; optional&#40;bool, true&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [name](variables.tf#L219) | The name of the resources. | <code>string</code> |  | <code>&#34;gf-mg-0&#34;</code> |
 | [service_accounts](variables-fast.tf#L18) | The service accounts created for this stage. | <code title="map&#40;object&#40;&#123;&#10;  email     &#61; string&#10;  iam_email &#61; string&#10;  id        &#61; string&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [subnet_self_links](variables-fast.tf#L30) | Shared VPCs subnet IDs. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [subnet_self_links](variables-fast.tf#L30) | Shared VPCs subnet IDs. | <code>map&#40;map&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [vpc_self_links](variables-fast.tf#L38) | Shared VPC name => self link mappings. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs

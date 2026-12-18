@@ -17,3 +17,4 @@
 module: cloud-run-single/1-apps
 tests:
   simple:
+  fast:
