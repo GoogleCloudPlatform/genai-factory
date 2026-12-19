@@ -36,6 +36,10 @@ prefix          = "myorg"              # <= 9 lowercase chars/digits
 region          = "europe-west1"
 ```
 
+> **Pre-flight & Stage 0 → Stage 1 timing:**
+> - **ADC quota project:** Blueprints with `org_policies` in `0-prereqs/data/projects/service-01.yaml` call `orgpolicy.googleapis.com` as your user ADC. Ensure ADC has a valid `quota_project_id` set (`gcloud auth application-default set-quota-project <existing-project-with-orgpolicy-enabled>`), otherwise ADC falls back to `764086051850` and fails with `SERVICE_DISABLED`.
+> - **IAM propagation:** Wait ~60s after `0-prereqs` creates `roles/iam.serviceAccountTokenCreator` on `service-01/iac-rw` before running `1-apps` `terraform init` / `apply`, or the GCS backend impersonation check can fail transiently with `403 iam.serviceAccounts.getAccessToken`.
+
 ### Mode B: Bring Your Own Shared VPC (`0-prereqs/terraform.tfvars`)
 
 Requires `roles/compute.xpnAdmin` on the host project (or organizational folder) for the caller running `0-prereqs`:
@@ -83,6 +87,8 @@ service_account_emails = {
 
 | Symptom / Error | Cause | Fix |
 | :--- | :--- | :--- |
+| `orgpolicy.googleapis.com` `SERVICE_DISABLED` on `projects/764086051850` in `0-prereqs` | Local ADC has no `quota_project_id` set | Run `gcloud auth application-default set-quota-project <existing-project>` before `0-prereqs`; if `service-01` already exists in state, finish `org_policies` with `GOOGLE_BILLING_PROJECT=<service-01-id> USER_PROJECT_OVERRIDE=true` (see [`genai-factory-operations-and-teardown`](../genai-factory-operations-and-teardown/SKILL.md)) |
+| `403 iam.serviceAccounts.getAccessToken` at start of `1-apps` | `ServiceAccountTokenCreator` on `iac-rw` hasn't propagated yet | Wait ~60s after `0-prereqs` completes and re-run `1-apps` `terraform init` / `apply` |
 | TLS cert mismatch or timeout on `*.rep.googleapis.com` in BYO-VPC | `private.googleapis.com` wildcard DNS intercepts `.rep.googleapis.com` without a regional PSC endpoint | Provision a `regional_apis` endpoint via `modules/net-psc-endpoint` + Cloud DNS response policy rule in the BYO host VPC |
 | `403 Permission denied` during `1-apps` `terraform apply` | Missing API or IAM role on Stage 0 `service-01/iac-rw` | Add the API/role to `0-prereqs/data/projects/service-01.yaml` (or `host.yaml`) and re-apply `0-prereqs` |
 | `pytest` or `plan_summary.py` fails with GCS backend error | `0-prereqs` generated `1-apps/providers.tf` and `terraform.auto.tfvars` left on disk | Remove `1-apps/providers.tf` and `1-apps/terraform.auto.tfvars` after E2E teardown |
