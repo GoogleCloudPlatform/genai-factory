@@ -16,3 +16,4 @@ module: gecx-dialogflow/1-apps
 
 tests:
   simple:
+  fast:

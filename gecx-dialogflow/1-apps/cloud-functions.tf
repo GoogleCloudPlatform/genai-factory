@@ -24,8 +24,8 @@ module "cloud_function" {
     path = var.cloud_function_config.bundle_path
   }
   direct_vpc_egress = {
-    network    = var.networking_config.vpc
-    subnetwork = var.networking_config.subnet
+    network    = local.vpc
+    subnetwork = local.subnetwork
     tags       = var.cloud_function_config.direct_vpc_egress_tags
     mode       = var.cloud_function_config.direct_vpc_egress_mode
   }
@@ -44,7 +44,7 @@ module "cloud_function" {
   context = {
     iam_principals = local.iam_principals
     networks       = var.vpc_self_links
-    subnets        = var.subnet_self_links
+    subnets        = local._subnet_self_links
   }
 }
 

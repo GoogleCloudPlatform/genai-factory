@@ -33,11 +33,11 @@ module "address-ilb" {
     ilb-01 = {
       purpose    = "SHARED_LOADBALANCER_VIP"
       region     = var.region
-      subnetwork = var.networking_config.subnet
+      subnetwork = local.subnetwork
     }
   }
   context = {
-    subnets = var.subnet_self_links
+    subnets = local._subnet_self_links
   }
 }
 
@@ -57,12 +57,12 @@ module "lb_internal_redirect" {
     }
   }
   vpc_config = {
-    network    = var.networking_config.vpc
-    subnetwork = var.networking_config.subnet
+    network    = local.vpc
+    subnetwork = local.subnetwork
   }
   context = {
     networks = var.vpc_self_links
-    subnets  = var.subnet_self_links
+    subnets  = local._subnet_self_links
   }
 }
 
@@ -99,11 +99,11 @@ module "lb_internal" {
     ]
   }
   vpc_config = {
-    network    = var.networking_config.vpc
-    subnetwork = var.networking_config.subnet
+    network    = local.vpc
+    subnetwork = local.subnetwork
   }
   context = {
     networks = var.vpc_self_links
-    subnets  = var.subnet_self_links
+    subnets  = local._subnet_self_links
   }
 }

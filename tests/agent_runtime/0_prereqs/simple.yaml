@@ -56,19 +56,6 @@ values:
     response_policy: googleapis
     rule_name: accounts
     timeouts:
-  module.dns_policy_googleapis[0].google_dns_response_policy_rule.default["aiplatform-mrep"]:
-    behavior:
-    deletion_policy: DELETE
-    dns_name: aiplatform.eu.rep.googleapis.com.
-    local_data:
-      - local_datas:
-          - name: aiplatform.eu.rep.googleapis.com.
-            ttl:
-            type: A
-    project: test-gf-ar-hp-0
-    response_policy: googleapis
-    rule_name: aiplatform-mrep
-    timeouts:
   module.dns_policy_googleapis[0].google_dns_response_policy_rule.default["aiplatform-notebook-cloud-all"]:
     behavior:
     deletion_policy: DELETE
@@ -610,6 +597,15 @@ values:
     response_policy: googleapis
     rule_name: pkigoog-all
     timeouts:
+  module.dns_policy_googleapis[0].google_dns_response_policy_rule.default["rep-googleapis-all"]:
+    behavior: bypassResponsePolicy
+    deletion_policy: DELETE
+    dns_name: '*.rep.googleapis.com.'
+    local_data: []
+    project: test-gf-ar-hp-0
+    response_policy: googleapis
+    rule_name: rep-googleapis-all
+    timeouts:
   module.dns_policy_googleapis[0].google_dns_response_policy_rule.default["run-all"]:
     behavior:
     deletion_policy: DELETE
@@ -655,6 +651,34 @@ values:
     response_policy: googleapis
     rule_name: storage
     timeouts:
+  module.dns_private_zones["aiplatform-mrep"].google_dns_managed_zone.dns_managed_zone[0]:
+    cloud_logging_config:
+      - enable_logging: false
+    deletion_policy: DELETE
+    description: Terraform managed.
+    dns_name: aiplatform.eu.rep.googleapis.com.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    force_destroy: false
+    forwarding_config: []
+    labels:
+    name: net-0-aiplatform-mrep
+    peering_config: []
+    project: test-gf-ar-hp-0
+    reverse_lookup: false
+    service_directory_config: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+    visibility: private
+  module.dns_private_zones["aiplatform-mrep"].google_dns_record_set.dns_record_set["A "]:
+    deletion_policy: DELETE
+    managed_zone: net-0-aiplatform-mrep
+    name: aiplatform.eu.rep.googleapis.com.
+    project: test-gf-ar-hp-0
+    routing_policy: []
+    ttl: 300
+    type: A
   module.projects.module.buckets["service-01/iac-state"].google_storage_bucket.bucket[0]:
     autoclass: []
     cors: []
@@ -1175,7 +1199,7 @@ values:
       goog-terraform-provisioned: 'true'
     timeouts:
   module.psc_endpoints[0].google_network_connectivity_regional_endpoint.regional_apis["aiplatform-mrep"]:
-    access_type: REGIONAL
+    access_type: GLOBAL
     deletion_policy: DELETE
     description: Terraform managed.
     effective_labels:
@@ -1349,6 +1373,8 @@ counts:
   google_compute_shared_vpc_host_project: 1
   google_compute_shared_vpc_service_project: 1
   google_compute_subnetwork: 2
+  google_dns_managed_zone: 1
+  google_dns_record_set: 1
   google_dns_response_policy: 1
   google_dns_response_policy_rule: 40
   google_logging_project_settings: 1
@@ -1369,8 +1395,8 @@ counts:
   google_storage_bucket_iam_binding: 1
   google_storage_project_service_account: 1
   local_file: 2
-  modules: 11
-  resources: 143
+  modules: 12
+  resources: 145
   terraform_data: 2
 
 outputs:

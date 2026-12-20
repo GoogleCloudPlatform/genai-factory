@@ -13,6 +13,16 @@
 # limitations under the License.
 
 locals {
+  _subnet_self_links = {
+    for v in flatten([
+      for vpc, subnets in var.subnet_self_links : [
+        for k, link in coalesce(subnets, {}) : {
+          key  = "${vpc}/${k}"
+          link = link
+        }
+      ]
+    ]) : v.key => v.link
+  }
   iam_principals = merge(
     {
       for k, v in var.service_accounts
@@ -22,5 +32,15 @@ locals {
       for k, v in var.service_account_emails
       : k => v
     }
+  )
+  subnetwork = lookup(
+    local._subnet_self_links,
+    trimprefix(var.networking_config.subnet, "$subnets:"),
+    var.networking_config.subnet
+  )
+  vpc = lookup(
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
   )
 }
