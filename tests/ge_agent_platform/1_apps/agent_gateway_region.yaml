@@ -12,6 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 values:
   google_agent_registry_service.agent_registry_services["eu-endpoint"]:
     agent_spec: []
@@ -48,47 +49,13 @@ values:
     deletion_policy: DELETE
     description:
     name: agw-geap
-    producer_accept_lists: [test-gf-geap-0]
+    producer_accept_lists:
+      - test-gf-geap-0
     producer_reject_lists:
     project: test-gf-geap-0
     region: europe-west1
     subnetworks:
       - projects/test-gf-geap-hp-0/regions/europe-west1/subnetworks/sub-0
-    timeouts:
-  google_discovery_engine_assistant.default["ge-app-eu"]:
-    assistant_id: default_assistant
-    collection_id: default_collection
-    customer_policy:
-      - banned_phrases: []
-        model_armor_config:
-          - failure_mode: FAIL_CLOSED
-    default_web_grounding_toggle_off:
-    deletion_policy: ABANDON
-    description:
-    display_name: Default Assistant
-    engine_id: ge-app-eu
-    generation_config: []
-    location: eu
-    project: test-gf-geap-0
-    timeouts:
-    web_grounding_type:
-  google_discovery_engine_search_engine.default["ge-app-eu"]:
-    app_type: APP_TYPE_INTRANET
-    collection_id: default_collection
-    common_config: []
-    data_store_ids: []
-    deletion_policy: PREVENT
-    disable_analytics:
-    display_name: Gemini Enterprise EU
-    engine_id: ge-app-eu
-    industry_vertical: GENERIC
-    kms_key_name:
-    location: eu
-    procurement_contact_emails:
-    project: test-gf-geap-0
-    search_engine_config:
-      - search_add_ons: [SEARCH_ADD_ON_LLM]
-        search_tier: SEARCH_TIER_ENTERPRISE
     timeouts:
   google_model_armor_template.default["agent-gateway-to-external"]:
     deletion_policy: PREVENT
@@ -133,7 +100,8 @@ values:
         ignore_partial_invocation_failures: false
         log_sanitize_operations: false
         log_template_operations: true
-        modalities: [MODALITY_TEXT]
+        modalities:
+          - MODALITY_TEXT
         multi_language_detection:
           - enable_multi_language_detection: true
     terraform_labels:
@@ -182,7 +150,8 @@ values:
         ignore_partial_invocation_failures: false
         log_sanitize_operations: false
         log_template_operations: true
-        modalities: [MODALITY_TEXT]
+        modalities:
+          - MODALITY_TEXT
         multi_language_detection:
           - enable_multi_language_detection: true
     terraform_labels:
@@ -231,7 +200,9 @@ values:
         ignore_partial_invocation_failures: false
         log_sanitize_operations: false
         log_template_operations: true
-        modalities: [MODALITY_TEXT, MODALITY_IMAGE]
+        modalities:
+          - MODALITY_TEXT
+          - MODALITY_IMAGE
         multi_language_detection:
           - enable_multi_language_detection: true
     terraform_labels:
@@ -280,7 +251,9 @@ values:
         ignore_partial_invocation_failures: false
         log_sanitize_operations: false
         log_template_operations: true
-        modalities: [MODALITY_TEXT, MODALITY_IMAGE]
+        modalities:
+          - MODALITY_TEXT
+          - MODALITY_IMAGE
         multi_language_detection:
           - enable_multi_language_detection: true
     terraform_labels:
@@ -297,8 +270,10 @@ values:
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions: [iap.googleapis.com/resources.egressViaIAP]
-            principals: [principal://goog/subject/user@example.com]
+                permissions:
+                  - iap.googleapis.com/resources.egressViaIAP
+            principals:
+              - principal://goog/subject/user@example.com
           - conditions:
               - expression: destination.agent_registry.endpoint.name == 'projects/test-gf-geap-0/locations/europe-west1/endpoints/external-endpoint'
                 service: iap.googleapis.com
@@ -307,15 +282,19 @@ values:
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions: [iap.googleapis.com/resources.egressViaIAP]
-            principals: [principal://goog/subject/user@example.com]
+                permissions:
+                  - iap.googleapis.com/resources.egressViaIAP
+            principals:
+              - principal://goog/subject/user@example.com
           - description: Allow calling stage-registered regional endpoint
             effect: ALLOW
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions: [iap.googleapis.com/resources.egressViaIAP]
-            principals: [principal://goog/subject/user@example.com]
+                permissions:
+                  - iap.googleapis.com/resources.egressViaIAP
+            principals:
+              - principal://goog/subject/user@example.com
           - conditions:
               - expression: destination.is_registered == true && destination.agent_registry.location
                   == 'europe-west1'
@@ -325,8 +304,10 @@ values:
             excluded_principals: []
             operation:
               - excluded_permissions: []
-                permissions: [iap.googleapis.com/resources.egressViaIAP]
-            principals: [principal://goog/subject/registry@example.com]
+                permissions:
+                  - iap.googleapis.com/resources.egressViaIAP
+            principals:
+              - principal://goog/subject/registry@example.com
     display_name: GEAP Egress Access Policy
     location: global
     project: test-gf-geap-0
@@ -391,7 +372,8 @@ values:
     timeouts:
   module.agent_gateway_egress.google_network_services_agent_connectivity_template.default[0]:
     access_path: AGENT_TO_ANYWHERE
-    access_types: [PRIVATE]
+    access_types:
+      - PRIVATE
     agent_compute:
     agent_connectivity_template_id: agw-geap
     deletion_policy: DELETE
@@ -469,12 +451,48 @@ values:
       goog-terraform-provisioned: 'true'
     timeout: 2s
     timeouts:
-  terraform_data.app_agent_gateway_patch["ge-app-eu"]:
+  module.gemini_enterprise.google_discovery_engine_assistant.default["ge-app-eu"]:
+    assistant_id: default_assistant
+    collection_id: default_collection
+    customer_policy:
+      - banned_phrases: []
+        model_armor_config:
+          - failure_mode: FAIL_CLOSED
+    default_web_grounding_toggle_off:
+    deletion_policy: ABANDON
+    description:
+    display_name: Default Assistant
+    engine_id: ge-app-eu
+    generation_config: []
+    location: eu
+    project: test-gf-geap-0
+    timeouts:
+    web_grounding_type:
+  module.gemini_enterprise.google_discovery_engine_search_engine.default["ge-app-eu"]:
+    app_type: APP_TYPE_INTRANET
+    collection_id: default_collection
+    common_config: []
+    data_store_ids: []
+    deletion_policy: PREVENT
+    disable_analytics:
+    display_name: Gemini Enterprise EU
+    engine_id: ge-app-eu
+    industry_vertical: GENERIC
+    kms_key_name:
+    location: eu
+    procurement_contact_emails:
+    project: test-gf-geap-0
+    search_engine_config:
+      - search_add_ons:
+          - SEARCH_ADD_ON_LLM
+        search_tier: SEARCH_TIER_ENTERPRISE
+    timeouts:
+  module.gemini_enterprise.terraform_data.app_agent_gateway_patch["ge-app-eu"]:
     input:
     output:
     triggers_replace:
       collection_id: default_collection
-  terraform_data.app_data_stores["ge-app-eu"]:
+  module.gemini_enterprise.terraform_data.app_data_stores["ge-app-eu"]:
     input:
     output:
     triggers_replace:
@@ -483,6 +501,7 @@ values:
       data_store_ids: '[]'
       mcp_connectors: '[]'
       native_stores: '[]'
+
 counts:
   google_agent_registry_service: 2
   google_compute_network_attachment: 1
@@ -495,9 +514,10 @@ counts:
   google_network_services_agent_connectivity_template: 1
   google_network_services_agent_gateway: 1
   google_network_services_authz_extension: 2
-  modules: 1
+  modules: 2
   resources: 19
   terraform_data: 2
+
 outputs:
   access_policy_ids: __missing__
   agent_connectivity_template_ids:

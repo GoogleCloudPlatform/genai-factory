@@ -46,7 +46,7 @@ output "agent_registry_uris" {
 
 output "gemini_enterprise_acl_config_id" {
   description = "Location-level Discovery Engine ACL configuration resource id."
-  value       = try(google_discovery_engine_acl_config.default[0].id, null)
+  value       = module.gemini_enterprise.acl_config_id
 }
 
 output "gemini_enterprise_antigravity_principals" {
@@ -56,13 +56,13 @@ output "gemini_enterprise_antigravity_principals" {
 
 output "gemini_enterprise_app_iam_principals" {
   description = "Deduplicated project-eligible IAM principals granted roles across any Gemini Enterprise app."
-  value       = local.gemini_enterprise_project_members
+  value       = module.gemini_enterprise.app_iam_principals
 }
 
 output "gemini_enterprise_app_names" {
   description = "The resource names of the Gemini Enterprise apps Terraform creates, keyed by app key. Apps that already existed are not listed."
   value = {
-    for id, e in google_discovery_engine_search_engine.default
+    for id, e in module.gemini_enterprise.engines
     : id => e.name
   }
 }
@@ -70,28 +70,30 @@ output "gemini_enterprise_app_names" {
 output "gemini_enterprise_assistant_names" {
   description = "The resource names of the managed assistants, keyed by app key."
   value = {
-    for id, a in google_discovery_engine_assistant.default
+    for id, a in module.gemini_enterprise.assistants
     : id => a.name
   }
 }
 
 output "gemini_enterprise_cmek_config_id" {
   description = "Location-level Discovery Engine CMEK configuration resource id."
-  value       = try(google_discovery_engine_cmek_config.default[0].id, null)
+  value       = module.gemini_enterprise.cmek_config_id
 }
 
 output "gemini_enterprise_data_connector_names" {
   description = "The resource names of the Gemini Enterprise data connectors, keyed by connector id (or service id and app id for MCP connectors)."
   value = merge(
     {
-      for id, dc in google_discovery_engine_data_connector.default :
+      for id, dc in module.gemini_enterprise.data_connectors :
       id => dc.name
     },
     {
       for service_id, s in var.agent_registry_services : service_id => {
         for app_id in toset(coalesce(s.agent_gateway_app_ids, [])) :
-        app_id => google_discovery_engine_data_connector.mcp["${service_id}/${app_id}"].name
-        if contains(keys(google_discovery_engine_data_connector.mcp), "${service_id}/${app_id}")
+        app_id => try(
+          module.gemini_enterprise.mcp_connectors["${service_id}/${app_id}"].name,
+          module.gemini_enterprise.mcp_connectors[service_id].name
+        )
       }
       if s.type == "mcp_server" && length(coalesce(s.agent_gateway_app_ids, [])) > 0
     }
@@ -101,23 +103,20 @@ output "gemini_enterprise_data_connector_names" {
 output "gemini_enterprise_data_store_names" {
   description = "The resource names of the native Discovery Engine data stores, keyed by store key."
   value = {
-    for id, ds in google_discovery_engine_data_store.default
+    for id, ds in module.gemini_enterprise.data_stores
     : id => ds.name
   }
-  depends_on = [
-    google_discovery_engine_schema.default,
-  ]
 }
 
 output "gemini_enterprise_user_store_id" {
   description = "Location-level Discovery Engine default_user_store resource id."
-  value       = try(google_discovery_engine_user_store.default[0].id, null)
+  value       = module.gemini_enterprise.user_store_id
 }
 
 output "gemini_enterprise_widget_config_names" {
   description = "The resource names of the managed Gemini Enterprise widget configs, keyed by app key."
   value = {
-    for id, w in google_discovery_engine_widget_config.default
+    for id, w in module.gemini_enterprise.widget_configs
     : id => w.name
   }
 }

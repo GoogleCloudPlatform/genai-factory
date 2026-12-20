@@ -635,6 +635,18 @@ variable "gemini_enterprise_apps" {
   }
 
   validation {
+    condition = alltrue(flatten([
+      for a in var.gemini_enterprise_apps : [
+        for d in compact([
+          a.assistant.model_armor.user_prompt_direction,
+          a.assistant.model_armor.response_direction,
+        ]) : contains(keys(var.model_armor_templates), d)
+      ] if try(a.assistant.model_armor.enable, false)
+    ]))
+    error_message = "Each assistant Model Armor direction must exist in var.model_armor_templates."
+  }
+
+  validation {
     condition = alltrue([
       for a in var.gemini_enterprise_apps :
       try(a.widget_config.ui_settings.interaction_type, null) == null

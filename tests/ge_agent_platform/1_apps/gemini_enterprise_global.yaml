@@ -27,42 +27,6 @@ values:
     subnetworks:
       - projects/test-gf-geap-hp-0/regions/us-central1/subnetworks/sub-0
     timeouts:
-  google_discovery_engine_assistant.default["ge-app-global"]:
-    assistant_id: default_assistant
-    collection_id: default_collection
-    customer_policy:
-      - banned_phrases: []
-        model_armor_config:
-          - failure_mode: FAIL_CLOSED
-    default_web_grounding_toggle_off:
-    deletion_policy: ABANDON
-    description:
-    display_name: Default Assistant
-    engine_id: ge-app-global
-    generation_config: []
-    location: global
-    project: test-gf-geap-0
-    timeouts:
-    web_grounding_type:
-  google_discovery_engine_search_engine.default["ge-app-global"]:
-    app_type: APP_TYPE_INTRANET
-    collection_id: default_collection
-    common_config: []
-    data_store_ids: []
-    deletion_policy: PREVENT
-    disable_analytics:
-    display_name: Gemini Enterprise Global
-    engine_id: ge-app-global
-    industry_vertical: GENERIC
-    kms_key_name:
-    location: global
-    procurement_contact_emails:
-    project: test-gf-geap-0
-    search_engine_config:
-      - search_add_ons:
-          - SEARCH_ADD_ON_LLM
-        search_tier: SEARCH_TIER_ENTERPRISE
-    timeouts:
   google_model_armor_template.default["ge-to-user"]:
     deletion_policy: PREVENT
     effective_labels:
@@ -249,12 +213,48 @@ values:
       goog-terraform-provisioned: 'true'
     timeout: 2s
     timeouts:
-  terraform_data.app_agent_gateway_patch["ge-app-global"]:
+  module.gemini_enterprise.google_discovery_engine_assistant.default["ge-app-global"]:
+    assistant_id: default_assistant
+    collection_id: default_collection
+    customer_policy:
+      - banned_phrases: []
+        model_armor_config:
+          - failure_mode: FAIL_CLOSED
+    default_web_grounding_toggle_off:
+    deletion_policy: ABANDON
+    description:
+    display_name: Default Assistant
+    engine_id: ge-app-global
+    generation_config: []
+    location: global
+    project: test-gf-geap-0
+    timeouts:
+    web_grounding_type:
+  module.gemini_enterprise.google_discovery_engine_search_engine.default["ge-app-global"]:
+    app_type: APP_TYPE_INTRANET
+    collection_id: default_collection
+    common_config: []
+    data_store_ids: []
+    deletion_policy: PREVENT
+    disable_analytics:
+    display_name: Gemini Enterprise Global
+    engine_id: ge-app-global
+    industry_vertical: GENERIC
+    kms_key_name:
+    location: global
+    procurement_contact_emails:
+    project: test-gf-geap-0
+    search_engine_config:
+      - search_add_ons:
+          - SEARCH_ADD_ON_LLM
+        search_tier: SEARCH_TIER_ENTERPRISE
+    timeouts:
+  module.gemini_enterprise.terraform_data.app_agent_gateway_patch["ge-app-global"]:
     input:
     output:
     triggers_replace:
       collection_id: default_collection
-  terraform_data.app_data_stores["ge-app-global"]:
+  module.gemini_enterprise.terraform_data.app_data_stores["ge-app-global"]:
     input:
     output:
     triggers_replace:
@@ -273,7 +273,7 @@ counts:
   google_network_services_agent_connectivity_template: 1
   google_network_services_agent_gateway: 1
   google_network_services_authz_extension: 1
-  modules: 1
+  modules: 2
   resources: 11
   terraform_data: 2
 
