@@ -13,10 +13,30 @@
 # limitations under the License.
 
 locals {
+  _subnet_self_links = {
+    for v in flatten([
+      for vpc, subnets in var.subnet_self_links : [
+        for k, link in coalesce(subnets, {}) : {
+          key  = "${vpc}/${k}"
+          link = link
+        }
+      ]
+    ]) : v.key => v.link
+  }
   iam_principals = {
     for k, v in var.service_accounts
     : k => v.email
   }
+  subnetwork = lookup(
+    local._subnet_self_links,
+    trimprefix(var.networking_config.subnet, "$subnets:"),
+    var.networking_config.subnet
+  )
+  vpc = lookup(
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
+  )
 }
 
 module "cloud_run" {
@@ -40,8 +60,8 @@ module "cloud_run" {
     node_selector                 = var.cloud_run_config.node_selector
     vpc_access = {
       egress  = var.cloud_run_config.vpc_access_egress
-      network = var.networking_config.vpc
-      subnet  = var.networking_config.subnet
+      network = local.vpc
+      subnet  = local.subnetwork
       tags    = var.cloud_run_config.vpc_access_tags
     }
   }
@@ -56,6 +76,6 @@ module "cloud_run" {
   context = {
     iam_principals = local.iam_principals
     networks       = var.vpc_self_links
-    subnets        = var.subnet_self_links
+    subnets        = local._subnet_self_links
   }
 }

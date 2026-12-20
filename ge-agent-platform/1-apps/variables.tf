@@ -192,6 +192,30 @@ variable "agent_gateway_config" {
   }
 }
 
+variable "agent_gateway_region" {
+  description = "Optional GCP region overriding var.region for the Agent Gateway, its network attachment, its regional Model Armor templates, the default regional Agent Registry URI, and agent_registry_services default location. The subnet in networking_config.subnet must reside in this region."
+  type        = string
+  default     = null
+
+  validation {
+    condition = (
+      (var.agent_gateway_region == null || var.agent_gateway_region != "")
+      && (
+        !contains(["eu", "global", "us"], var.location)
+        || contains(
+          lookup({
+            eu     = ["europe-west1"]
+            global = ["europe-west1", "us-central1"]
+            us     = ["us-central1"]
+          }, var.location, []),
+          try(coalesce(var.agent_gateway_region, var.region), "")
+        )
+      )
+    )
+    error_message = "The effective Agent Gateway region (coalesce(var.agent_gateway_region, var.region)) must be non-empty and supported for var.location: 'europe-west1' for 'eu', 'us-central1' for 'us', or 'europe-west1' / 'us-central1' for 'global'."
+  }
+}
+
 variable "agent_registry_services" {
   description = "Custom service endpoints to register in Agent Registry, keyed by service id."
   type = map(object({
@@ -1171,7 +1195,7 @@ variable "name" {
 }
 
 variable "networking_config" {
-  description = "The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links."
+  description = "The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links."
   type = object({
     subnet = string
     vpc    = string

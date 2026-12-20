@@ -44,10 +44,40 @@ module "psc_endpoints" {
   prefix     = var.networking_config.vpc_name
   regional_apis = {
     for k, v in local.rep_endpoints : k => {
-      network    = module.vpc[0].id
-      region     = var.region
-      subnetwork = module.vpc[0].subnet_ids["${var.region}/${var.networking_config.subnet.name}"]
-      target     = v
+      # Allow cross-region access in the VPC for multi-regional *.rep endpoints.
+      global_access = true
+      network       = module.vpc[0].id
+      region        = var.region
+      subnetwork    = module.vpc[0].subnet_ids["${var.region}/${var.networking_config.subnet.name}"]
+      target        = v
+    }
+  }
+}
+
+# Private managed DNS zones for regional and multi-regional Google APIs.
+# Cloud DNS peering from PSC-I tenant projects evaluates private managed
+# zones and ignores Cloud DNS response policies.
+module "dns_private_zones" {
+  for_each      = local.rep_endpoints
+  source        = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns?ref=v61.0.0"
+  project_id    = module.projects.projects["host"].project_id
+  name          = "${var.networking_config.vpc_name}-${each.key}"
+  force_destroy = !var.enable_deletion_protection
+  zone_config = {
+    domain = "${each.value}."
+    private = {
+      client_networks = [module.vpc[0].id]
+    }
+  }
+  recordsets = {
+    "A " = {
+      ttl     = 300
+      records = ["$addresses:psc"]
+    }
+  }
+  context = {
+    addresses = {
+      psc = module.psc_endpoints[0].addresses.regional_apis[each.key]
     }
   }
 }
@@ -60,18 +90,6 @@ module "dns_policy_googleapis" {
   name       = "googleapis"
   factories_config = {
     rules = "./data/dns-policy-rules.yaml"
-  }
-  rules = {
-    for k, v in local.rep_endpoints : k => {
-      dns_name = "${v}."
-      local_data = {
-        A = {
-          rrdatas = [
-            module.psc_endpoints[0].addresses.regional_apis[k]
-          ]
-        }
-      }
-    }
   }
   networks = { vpc = module.vpc[0].id }
 }
@@ -91,23 +109,5 @@ module "secure-web-proxy" {
   gateway_config = {
     addresses = [var.networking_config.proxy_config.ip_address]
     ports     = [var.networking_config.proxy_config.port]
-  }
-}
-
-resource "google_compute_network_attachment" "network_attachment" {
-  count                 = var.networking_config.create ? 1 : 0
-  name                  = var.prefix
-  project               = module.projects.projects["host"].project_id
-  region                = var.region
-  description           = "Network attachment for Agent Runtime PSC-I"
-  connection_preference = "ACCEPT_MANUAL"
-  subnetworks = [
-    module.vpc[0].subnet_ids["${var.region}/${var.networking_config.subnet.name}"]
-  ]
-
-  # Agent Runtime SA automatically populates this when PSC-I is active.
-  # It adds the tenant project id.
-  lifecycle {
-    ignore_changes = [producer_accept_lists]
   }
 }

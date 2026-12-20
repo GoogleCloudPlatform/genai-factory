@@ -13,8 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Regional and multi-regional Google APIs (*.rep.googleapis.com.) are resolved
-# in Terraform (networking.tf) via dynamically allocated PSC endpoint IPs.
+# Regional and multi-regional Google APIs (*.rep.googleapis.com.) bypass the
+# *.googleapis.com. response policy rule so private managed zones resolve them.
 
 accounts:
   dns_name: accounts.google.com.
@@ -132,6 +132,9 @@ pkigoog:
 pkigoog-all:
   dns_name: '*.pki.goog.'
   local_data: {CNAME: {rrdatas: [private.googleapis.com.]}}
+rep-googleapis-all:
+  dns_name: '*.rep.googleapis.com.'
+  behavior: bypassResponsePolicy
 run-all:
   dns_name: '*.run.app.'
   local_data: {CNAME: {rrdatas: [private.googleapis.com.]}}

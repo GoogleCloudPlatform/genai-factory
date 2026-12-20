@@ -13,18 +13,21 @@
 # limitations under the License.
 
 # By default, these values are overridden when you redeploy the app
-# by using agentutil. Update the ignore_changes in the google_ces_app resource
-# to fully manage and update the resource via terraform.
+# with `cxas push`. Update the ignore_changes in the google_ces_app resource
+# to manage them via Terraform instead.
 variable "agents_configs" {
-  description = "The CX Agent Studio Agents configurations."
+  description = "The CX Agent Studio apps configurations, keyed by app id."
   type = map(object({
+    # Maps data store tool names (e.g. kb_data_store) to keys of
+    # datastores_configs or existing data store resource names. Defaults to
+    # { kb_data_store = <app id> } if a data store with the same key exists.
+    data_store_tools            = optional(map(string))
     enable_cloud_logging        = optional(bool, true)
     enable_conversation_logging = optional(bool, true)
     speaking_rate               = optional(number, 0)
     supported_languages         = optional(list(string), ["en-US"])
     timezone                    = optional(string, "Europe/Rome")
     tool_execution_mode         = optional(string, "PARALLEL")
-    datastores                  = optional(list(string)) # Try to Lookup in datastores_configs map or ID of existing datastore configured somewhere else
   }))
   nullable = false
   default = {
@@ -100,7 +103,7 @@ variable "name" {
 }
 
 variable "networking_config" {
-  description = "The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links."
+  description = "The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links."
   type = object({
     host_project_number = number
     subnet              = string
@@ -141,7 +144,7 @@ variable "region_discovery_engine" {
   }
 }
 
-# Expected keys: service-01/gecx-as-0, service-01/gecx-as-build-0, service-01/iac-rw
+# Expected keys: service-01/gecx-as-0 and service-01/iac-rw.
 variable "service_account_emails" {
   description = "The service account emails. Each element is the email of the service account or the key of the map var.service_accounts."
   type        = map(string)

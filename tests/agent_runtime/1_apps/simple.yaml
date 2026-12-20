@@ -14,6 +14,18 @@
 # limitations under the License.
 
 values:
+  google_compute_network_attachment.network_attachment[0]:
+    connection_preference: ACCEPT_MANUAL
+    deletion_policy: DELETE
+    description: Network attachment for Agent Runtime PSC-I
+    name: test-agent
+    producer_accept_lists:
+    producer_reject_lists:
+    project: test-project
+    region: europe-west1
+    subnetworks:
+      - projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0
+    timeouts:
   module.agent.google_project_iam_member.iam_member_identity["roles/datastore.user"]:
     condition: []
     project: test-project
@@ -62,12 +74,6 @@ values:
             keep_alive_probe: []
             max_instances: 5
             min_instances: 1
-            psc_interface_config:
-              - dns_peering_configs:
-                  - domain: .
-                    target_network: net-0
-                    target_project: prefix-gf-srun-hp-0
-                network_attachment: projects/test-project/regions/europe-west1/networkAttachments/test-attachment
             secret_env: []
         example_store:
         identity_type: AGENT_IDENTITY
@@ -99,11 +105,12 @@ values:
     type: FIRESTORE_NATIVE
 
 counts:
+  google_compute_network_attachment: 1
   google_firestore_database: 1
   google_project_iam_member: 1
   google_vertex_ai_reasoning_engine: 1
   modules: 2
-  resources: 3
+  resources: 4
 
 outputs:
   agent_id: __missing__

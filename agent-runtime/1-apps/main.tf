@@ -13,19 +13,49 @@
 # limitations under the License.
 
 locals {
+  _subnet_self_links = {
+    for v in flatten([
+      for vpc, subnets in var.subnet_self_links : [
+        for k, link in coalesce(subnets, {}) : {
+          key  = "${vpc}/${k}"
+          link = link
+        }
+      ]
+    ]) : v.key => v.link
+  }
   agent_files = [
     for f in fileset(var.source_config.app_path, "**") : f
     if length(regexall("(?:^|/)(?:__pycache__|\\.venv|\\.DS_Store)(?:$|/)|\\.pyc$|\\.pyo$", f)) == 0
   ]
+  create_network_attachment = (
+    !local.use_agent_gateways && var.network_attachment_id == null
+  )
   # An agent reaches the VPC either through its own PSC interface or
   # through the connectivity template of an Agent Gateway: the API
   # rejects the two together, so attaching a gateway turns PSC-I off.
-  enable_psc_i = (
-    !local.use_agent_gateways && var.network_attachment_id != null
+  enable_psc_i = !local.use_agent_gateways
+  network_attachment_id = (
+    local.create_network_attachment
+    ? "$psc_network_attachments:${var.name}"
+    : var.network_attachment_id
+  )
+  subnetwork = (
+    var.networking_config.subnet == null
+    ? null
+    : lookup(
+      local._subnet_self_links,
+      trimprefix(var.networking_config.subnet, "$subnets:"),
+      var.networking_config.subnet
+    )
   )
   use_agent_gateways = (
     var.agent_gateway_ids.egress != null
     || var.agent_gateway_ids.ingress != null
+  )
+  vpc = lookup(
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
   )
   tar_gz_file_name = "${sha1(join("", [
     for f in local.agent_files
@@ -39,6 +69,30 @@ data "archive_file" "source" {
   output_path      = "./${local.tar_gz_file_name}"
   output_file_mode = "0644"
   excludes         = ["__pycache__", "src/__pycache__", ".venv", ".DS_Store"]
+}
+
+# Network attachment for Agent Runtime PSC-I
+resource "google_compute_network_attachment" "network_attachment" {
+  count                 = local.create_network_attachment ? 1 : 0
+  name                  = var.name
+  project               = var.project_id
+  region                = var.region
+  description           = "Network attachment for Agent Runtime PSC-I"
+  connection_preference = "ACCEPT_MANUAL"
+  subnetworks           = local.subnetwork != null ? [local.subnetwork] : []
+
+  # Agent Runtime SA automatically populates this when PSC-I is active.
+  # It adds the tenant project id.
+  lifecycle {
+    ignore_changes = [producer_accept_lists]
+    precondition {
+      condition = (
+        var.networking_config.subnet != null
+        && var.networking_config.subnet != ""
+      )
+      error_message = "Set var.networking_config.subnet when creating a PSC-I network attachment, or provide var.network_attachment_id or var.agent_gateway_ids."
+    }
+  }
 }
 
 module "agent" {
@@ -110,11 +164,23 @@ module "agent" {
       egress  = var.agent_gateway_ids.egress
       ingress = var.agent_gateway_ids.ingress
     }
-    network_attachment_id = local.enable_psc_i ? var.network_attachment_id : null
+    network_attachment_id = local.enable_psc_i ? local.network_attachment_id : null
     dns_peering_configs = local.enable_psc_i ? {
       for k, v in var.dns_peering_configs : k => {
-        target_network_name = coalesce(v.target_network_name, basename(var.networking_config.vpc))
-        target_project_id   = coalesce(v.target_project_id, split("/", var.networking_config.vpc)[1])
+        target_network_name = coalesce(
+          v.target_network_name,
+          basename(local.vpc)
+        )
+        target_project_id = coalesce(
+          v.target_project_id,
+          try(
+            split(
+              "/",
+              trimprefix(local.vpc, "https://www.googleapis.com/compute/v1/")
+            )[1],
+            null
+          )
+        )
       }
     } : {}
   }
@@ -127,6 +193,11 @@ module "agent" {
   }
   context = {
     networks = var.vpc_self_links
+    psc_network_attachments = (
+      local.create_network_attachment
+      ? { (var.name) = google_compute_network_attachment.network_attachment[0].id }
+      : {}
+    )
   }
 }
 

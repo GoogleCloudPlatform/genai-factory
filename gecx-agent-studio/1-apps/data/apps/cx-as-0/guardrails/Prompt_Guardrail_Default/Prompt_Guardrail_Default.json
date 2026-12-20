@@ -3,10 +3,10 @@
   "enabled": true,
   "action": {
     "generativeAnswer": {
+      "prompt": "Politely explain that you can only help with questions about our products and services."
     }
   },
   "llmPromptSecurity": {
-    "defaultSettings": {
-    }
+    "defaultSettings": {}
   }
 }

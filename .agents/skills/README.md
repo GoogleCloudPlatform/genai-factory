@@ -2,11 +2,12 @@
 
 This directory contains shared skills for AI coding agents working with the GenAI Factory repository, registered via [`../skills.json`](../skills.json) and exported to [`agents-cli`](https://google.github.io/agents-cli/guide/extensions/) via [`../../agents-cli-extension.yaml`](../../agents-cli-extension.yaml).
 
-Skills are organized into three categories:
+Skills are organized into four categories:
 
 1. **Per-Factory Skills (`../../<factory>/SKILL.md`)**: Located at the root of each factory folder, containing factory-specific identity tables, `terraform.tfvars` patterns, and application deployment steps that reference the shared skills below.
-2. **Shared Factory Deployment & Operation Skills (`.agents/skills/genai-factory*/SKILL.md`)**: Reusable guides for deploying, configuring, customizing, and tearing down `genai-factory` blueprints.
-3. **Repository Maintenance Skills (`.agents/skills/maintain-*/SKILL.md`)**: Workflows for maintaining, testing, and releasing the `genai-factory` repository itself (prefixed with `maintain-`).
+2. **Shared Factory Deployment & Operation Skills (`.agents/skills/genai-factory*/SKILL.md`)**: Reusable consumer guides for deploying, configuring, customizing, and tearing down `genai-factory` blueprints (exported via `agents-cli-extension.yaml`).
+3. **Repository Contributor Skill (`.agents/skills/genai-factory-contributing/SKILL.md`)**: Repo-local, contributor-facing guide for modifying or adding factories, verifying changes, and submitting pull requests (not exported via `agents-cli-extension.yaml`).
+4. **Repository Maintenance Skills (`.agents/skills/maintain-*/SKILL.md`)**: Maintainer-facing workflows for reviewing pull requests and releasing the `genai-factory` repository (prefixed with `maintain-`, not exported via `agents-cli-extension.yaml`).
 
 ______________________________________________________________________
 
@@ -37,6 +38,13 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+## Repository Contributor Skill
+
+- **[genai-factory-contributing](./genai-factory-contributing/SKILL.md)**: Design-first, contributor-facing guide covering architecture and security invariants, offline and live E2E verification, and the PR/upgrade workflow for `genai-factory`.
+
+______________________________________________________________________
+
 ## Repository Maintenance Skills (`maintain-*`)
 
+- **[maintain-pr-review](./maintain-pr-review/SKILL.md)**: Maintainer pull request review guide delegating canonical design, security, and verification rules to `genai-factory-contributing`.
 - **[maintain-release-process](./maintain-release-process/SKILL.md)**: Cutting, verifying, and publishing a new GitHub release of the GenAI Factory repository.

@@ -32,6 +32,10 @@ locals {
     for k, v in var.service_accounts
     : k => v.email
   }
+  vpc_url = format(
+    "https://www.googleapis.com/compute/v1/%s",
+    trimprefix(local.vpc, "https://www.googleapis.com/compute/v1/")
+  )
 }
 
 module "service_directory" {
@@ -72,7 +76,7 @@ module "dns_service_directory" {
   zone_config = {
     domain = "${each.value.cloud_dns_domain}."
     private = {
-      client_networks             = [var.networking_config.vpc]
+      client_networks             = [local.vpc]
       service_directory_namespace = module.service_directory[each.key].id
     }
   }
@@ -103,7 +107,7 @@ module "lbs-int-proxy" {
     for zone in toset(var.zones)
     : zone => {
       hybrid = {
-        network = "https://www.googleapis.com/compute/v1/${var.networking_config.vpc}"
+        network = local.vpc_url
         zone    = "${var.region}-${zone}"
         endpoints = {
           "0" = {
@@ -115,12 +119,12 @@ module "lbs-int-proxy" {
     }
   }
   vpc_config = {
-    network    = "https://www.googleapis.com/compute/v1/${var.networking_config.vpc}"
-    subnetwork = var.networking_config.subnet
+    network    = local.vpc_url
+    subnetwork = local.subnetwork
   }
   context = {
     iam_principals = local.iam_principals
     networks       = var.vpc_self_links
-    subnets        = var.subnet_self_links
+    subnets        = local._subnet_self_links
   }
 }
