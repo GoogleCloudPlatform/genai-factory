@@ -32,16 +32,15 @@ _BLOCKED_FUNCTIONS = frozenset({
     "vector_search",
 })
 
-# BigQuery built-in functions whose names are namespaced with a single dot
-# (for example NET.IPV4_FROM_INT64, HLL_COUNT.INIT, ML.PREDICT). These are
-# not project/dataset-qualified routines and should not be treated as such.
+# BigQuery built-in function namespaces that are safe for a read-only
+# analytics agent (for example NET.IPV4_FROM_INT64, HLL_COUNT.INIT).
+# AI.* and ML.* are intentionally excluded because model/remote functions
+# can accept a connection_id and reach external endpoints.
 _BUILTIN_FUNCTION_NAMESPACES = frozenset({
     "aead",
-    "ai",
     "hll_count",
     "keys",
     "kll_quantiles",
-    "ml",
     "net",
     "safe",
 })
@@ -124,7 +123,9 @@ def _validate_dot_routine(
     return None
   left_parts = _path_parts(node.this)
   if left_parts is None:
-    return None
+    return (f"Qualified routine expression "
+            f"'{node.sql(dialect='bigquery')}' is not allowed. Use "
+            f"`{allowed_project}.{allowed_dataset}.<routine>`.")
   func_name = _function_name(node.expression)
   return _validate_routine_parts(left_parts + _name_parts(func_name),
                                  allowed_project, allowed_dataset)
@@ -166,6 +167,11 @@ def validate_sql_query(
 
   if any(stmt.find_all(exp.Command, exp.DDL, exp.DML)):
     return "DDL, DML, and administrative SQL commands are not allowed."
+
+  for func in stmt.find_all(exp.Func):
+    func_name = _function_name(func)
+    if func_name.lower() in _BLOCKED_FUNCTIONS:
+      return f"Function '{func_name}' is not allowed."
 
   for func in stmt.find_all(exp.Anonymous):
     error = _validate_routine_parts(_name_parts(func.name), allowed_project,
