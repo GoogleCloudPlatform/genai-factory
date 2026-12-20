@@ -52,8 +52,14 @@ module "projects" {
   }
 }
 
+provider "google" {
+  alias                 = "no_override"
+  user_project_override = false
+}
+
 data "google_client_openid_userinfo" "me" {
-  count = var.enable_iac_sa_impersonation ? 1 : 0
+  provider = google.no_override
+  count    = var.enable_iac_sa_impersonation ? 1 : 0
 }
 
 resource "google_service_account_iam_member" "me_sa_token_creator" {
