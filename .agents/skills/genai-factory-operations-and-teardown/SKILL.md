@@ -1,16 +1,17 @@
 ---
 name: genai-factory-operations-and-teardown
-description: Use when troubleshooting 403 serviceusage.services.use errors during gcloud service account impersonation, debugging *.rep.googleapis.com private VPC timeouts, resolving resourceInUseByAnotherResource (serverless-ipv4-cloudrun-*) errors during terraform destroy, or cleaning up Stage 0 generated files in genai-factory.
+description: Use when troubleshooting 0-prereqs orgpolicy.googleapis.com SERVICE_DISABLED (projects/764086051850) ADC quota project errors, 403 iam.serviceAccounts.getAccessToken propagation errors, 403 serviceusage.services.use errors during gcloud service account impersonation, *.rep.googleapis.com private VPC timeouts, resourceInUseByAnotherResource (serverless-ipv4-cloudrun-*) teardown errors, or cleaning up Stage 0 generated files in genai-factory.
 ---
 
 # GenAI Factory Operations, Troubleshooting & Teardown
 
 ## Overview
 
-Resolves the four most common cross-factory operational and teardown failures across all `genai-factory` blueprints: `gcloud` impersonation quota project rejections, `*.rep.googleapis.com` VPC blackholes, Serverless VPC IP reservation teardown locks, and leftover generated Stage 0 files.
+Resolves the six most common cross-factory operational and teardown failures across all `genai-factory` blueprints: Stage 0 ADC quota project (`orgpolicy.googleapis.com`) errors, Stage 0 → Stage 1 `iac-rw` IAM propagation delays, `gcloud` impersonation quota project rejections, `*.rep.googleapis.com` VPC blackholes, Serverless VPC IP reservation teardown locks, and leftover generated Stage 0 files.
 
 ## When to Use
 
+- Hitting `orgpolicy.googleapis.com` `SERVICE_DISABLED` (`projects/764086051850`) in `0-prereqs` or transient `403 iam.serviceAccounts.getAccessToken` errors at the start of `1-apps`.
 - Running `gcloud`, `bq`, or `uv` commands from `terraform output -raw commands` with `--impersonate-service-account`.
 - Debugging timeouts or TLS certificate errors from private Cloud Run / Agent Engine workloads.
 - Running `terraform destroy` on `1-apps` and `0-prereqs`.
