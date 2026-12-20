@@ -51,6 +51,8 @@ agent_gateway_ids = {
 }
 ```
 
+When this stage deploys in a different project from `ge-agent-platform`, add this project's numeric project number (`var.number`) to `agent_gateway_config.consumer_project_numbers` in [`ge-agent-platform/1-apps`](../ge-agent-platform/SKILL.md#cross-project-agent-runtime-consumers) so the Vertex AI service agent gets `roles/networkservices.viewer` on the gateway project before `CreateReasoningEngine` runs.
+
 ### Push Code Updates & Query Agent
 
 `module.agent` sets `managed = false` ([`1-apps/main.tf`](./1-apps/main.tf)) so local code edits do not recreate the Reasoning Engine on `terraform apply`.

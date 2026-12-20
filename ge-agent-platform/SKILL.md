@@ -88,6 +88,16 @@ agent_registry_services = {
 }
 ```
 
+### Cross-Project Agent Runtime Consumers
+
+When an [`agent-runtime`](../agent-runtime/SKILL.md) deployment runs in a different project from this stage, list its numeric project number in `agent_gateway_config.consumer_project_numbers` so `1-apps` grants `roles/networkservices.viewer` to `service-<runtime_project_number>@gcp-sa-aiplatform.iam.gserviceaccount.com` on `var.project_id` (required by `CreateReasoningEngine` to read the gateway, and permitted by `iac-rw`'s delegated IAM condition in `0-prereqs/data/projects/service-01.yaml`):
+
+```hcl
+agent_gateway_config = {
+  consumer_project_numbers = ["123456789012"]
+}
+```
+
 ## Common Mistakes
 
 | Symptom / Error | Cause | Fix |
