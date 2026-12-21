@@ -107,6 +107,53 @@ If you use your own host project and Shared VPC, ensure:
 - The Cloud Run service agent has `roles/compute.networkUser` on the subnet used by Cloud Run.
 - Your on-premises firewalls allow traffic from the proxy-only subnet range to your on-premises endpoints.
 
+## Observability
+
+This stage monitors the agents and data governance controls as configured in `observability_config`. The `observability` output lists the alert policies, the dashboard URLs, and the reporting views.
+
+### Alerts
+
+| Alert | Fires when | Source |
+|---|---|---|
+| PII redaction failures (critical) | CX Agent Studio could not de-identify conversation data. If a template is deleted or not readable, conversations are stored unredacted. | DLP Data Access audit logs |
+| Governance controls changed outside Terraform (critical) | A principal other than `iac-rw` changes or deletes a DLP template, changes the endpoint control policy, deletes an app, or disables an API the apps depend on. | Admin Activity audit logs |
+| App changes outside the deployment pipeline (`out_of_band_changes`, off by default) | A principal other than `iac-rw` changes an app, for example in the console. Recommended in production. | Admin Activity audit logs |
+| Session errors | Session requests fail (more than 5 in 5 minutes by default). Client errors such as requests to ended sessions are ignored. | `ces.googleapis.com/responses` log |
+| CES API 5xx / 429 errors | CES API calls return 5xx or 429 responses (more than 5 in 5 minutes by default). | `serviceruntime.googleapis.com/api/request_count` |
+| Tool errors | Turns have failed tool calls (more than 5 in 5 minutes by default). | `ces.googleapis.com/responses` log |
+| LLM fallbacks | Turns trigger an LLM fallback (more than 5 in 10 minutes by default). | `ces.googleapis.com/responses` log |
+| Reasoning loop limit reached | Turns hit the maximum reasoning loop limit (more than 5 in 10 minutes by default). | `ces.googleapis.com/responses` log |
+| Guardrail trigger spike | Turns trigger a guardrail (more than 10 in 15 minutes by default). | `ces.googleapis.com/responses` log |
+| Response latency | The p95 of the latency perceived by users is above 10 seconds over 10 minutes (default). | `ces.googleapis.com/responses` log |
+| Quota utilization high | Any CX Agent Studio quota (RunSession LLM tokens, concurrent audio sessions, evaluation LLM tokens, API rate quotas, or apps allocation) exceeds 60% of its limit by default (`quota_utilization_percent`). | PromQL over CES and `serviceruntime` quota metrics |
+| Quota exceeded | Requests are rejected by any CX Agent Studio quota (LLM tokens, concurrent audio sessions, evaluation tokens, or API rate/allocation limits). | CX Agent Studio and `serviceruntime` quota metrics |
+| Tool backend errors | The sample Cloud Run backend or its load balancer returns 5xx responses. | Cloud Run and load balancer metrics |
+
+Set `observability_config.alerts.notification_emails`, or reference existing channels in `notification_channels`, to be notified. Set a threshold to `null` to disable the corresponding alert.
+
+> [!IMPORTANT]
+> CX Agent Studio does not report redaction failures in any other way, and redaction fails open on `NOT_FOUND` / `PERMISSION_DENIED`. The alert relies on the Data Access audit logs (`ADMIN_READ`) of `dlp.googleapis.com`, enabled by [0-prereqs](../0-prereqs/README.md). If you manage the project independently, enable them. The session, tool, LLM fallback, reasoning loop, guardrail, and latency alerts rely on Cloud Logging on the apps (`agents_configs.<app>.enable_cloud_logging`, on by default).
+
+### Dashboards
+
+- **`CX Agent Studio - <name>`**: shows sessions, turns, escalations, response latency perceived by users, guardrail triggers, tool and session errors, CES API 5xx/429 errors, LLM fallbacks, reasoning loop limit breaches, LLM tokens, quota usage, PII redaction calls, and metrics of the sample Cloud Run backend.
+- **`CX Agent Studio - <name> - Quotas`**: tracks `% of limit` utilization (with the configured alert threshold line), raw usage vs limit, and quota exceeded events across all CX Agent Studio quota families (RunSession LLM tokens, concurrent Bidi/audio sessions, evaluation LLM tokens, CES API rate quotas, and apps allocation quotas).
+
+### Reporting views
+
+The `<name>_reporting` BigQuery dataset contains views computed from the conversation export for business dashboards (for example Looker Studio) and troubleshooting:
+
+| View | Content |
+|---|---|
+| `turns` | One row per turn: latency perceived by the user, LLM calls and tokens, tool calls and errors, triggered guardrails, end of session, and escalation. |
+| `conversations` | One row per conversation with its outcome: `ESCALATED` (`end_session` with `session_escalated`), `COMPLETED` (other `end_session` calls), or `ABANDONED` (not ended by the agent, including conversations in progress). |
+| `daily_kpis` | Daily KPIs per app and channel (UTC days): conversations, containment rate (not escalated), completion, escalation and abandonment rates, average turns and duration, latency percentiles, tool error rate, guardrail triggers, and LLM tokens. |
+| `tool_calls` | One row per tool call with its latency and status. |
+
+The views do not expose conversation content, tool arguments, or tool responses. Grant analysts access with `observability_config.reporting.readers`: the views are authorized to read the export dataset, so readers do not need access to raw conversations. Readers also need `roles/bigquery.jobUser` on a project to run queries.
+
+The views read the full conversation export: filter them by date (`create_time`, `start_time`, or `date`), and for large volumes materialize `daily_kpis` with a scheduled query.
+
 ## Manage prerequisites independently
 
 The [0-prereqs stage](../0-prereqs/README.md) generates the necessary Terraform input files for this stage. If you manage prerequisites independently (without the [0-prereqs stage](../0-prereqs/README.md)), you'll need to manually set values for your variables in a `terraform.tfvars` file (by following what is defined in [variables.tf](./variables.tf)), and provide a `providers.tf` file.
@@ -153,9 +200,9 @@ The CA certificate is automatically embedded in the `run_example_com` platform t
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
 | [networking_config](variables.tf#L234) | The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links. | <code title="object&#40;&#123;&#10;  host_project_number &#61; number&#10;  subnet              &#61; string&#10;  vpc                 &#61; string&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
-| [prefix](variables.tf#L244) | The unique name prefix to be used for all global unique resources. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L250) | The id of the project where to create the resources. | <code>string</code> | ✓ |  |
-| [service_account_emails](variables.tf#L277) | The service account emails. Each element is the email of the service account or the key of the map var.service_accounts. | <code>map&#40;string&#41;</code> | ✓ |  |
+| [prefix](variables.tf#L300) | The unique name prefix to be used for all global unique resources. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L306) | The id of the project where to create the resources. | <code>string</code> | ✓ |  |
+| [service_account_emails](variables.tf#L333) | The service account emails. Each element is the email of the service account or the key of the map var.service_accounts. | <code>map&#40;string&#41;</code> | ✓ |  |
 | [agents_configs](variables.tf#L19) | The CX Agent Studio apps configurations, keyed by app id. | <code title="map&#40;object&#40;&#123;&#10;  data_store_tools            &#61; optional&#40;map&#40;string&#41;&#41;&#10;  enable_cloud_logging        &#61; optional&#40;bool, true&#41;&#10;  enable_conversation_logging &#61; optional&#40;bool, true&#41;&#10;  locked              &#61; optional&#40;bool, false&#41;&#10;  speaking_rate       &#61; optional&#40;number&#41;&#10;  supported_languages &#61; optional&#40;list&#40;string&#41;, &#91;&#34;en-US&#34;&#93;&#41;&#10;  timezone            &#61; optional&#40;string, &#34;Europe&#47;Rome&#34;&#41;&#10;  tool_execution_mode &#61; optional&#40;string, &#34;PARALLEL&#34;&#41;&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code title="&#123;&#10;  cx-as-0 &#61; &#123;&#125;&#10;&#125;">&#123;&#8230;&#125;</code> |
 | [bucket_name](variables.tf#L57) | The name for all GCS buckets added after the prefix. If not specified, var.name is used instead. | <code>string</code> |  | <code>null</code> |
 | [ca_pool_name_suffix](variables.tf#L63) | The name suffix of the CA pool issuing the internal load balancer certificate. | <code>string</code> |  | <code>&#34;ca-pool-0&#34;</code> |
@@ -165,13 +212,14 @@ The CA certificate is automatically embedded in the `run_example_com` platform t
 | [datastores_configs](variables.tf#L202) | The CX Agent Studio Datastores configurations. | <code title="map&#40;object&#40;&#123;&#10;  chunk_size                   &#61; optional&#40;number, 500&#41;&#10;  content_config               &#61; optional&#40;string, &#34;CONTENT_REQUIRED&#34;&#41;&#10;  industry_vertical            &#61; optional&#40;string, &#34;GENERIC&#34;&#41;&#10;  schema_path                  &#61; optional&#40;string&#41;&#10;  skip_default_schema_creation &#61; optional&#40;bool, true&#41;&#10;  solution_types               &#61; optional&#40;list&#40;string&#41;, &#91;&#34;SOLUTION_TYPE_CHAT&#34;&#93;&#41;&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code title="&#123;&#10;  cx-as-0 &#61; &#123;&#10;    schema_path &#61; &#34;data&#47;datastores&#47;ds-kb&#47;knowledge_base_data_store_schema.json&#34;&#10;  &#125;&#10;&#125;">&#123;&#8230;&#125;</code> |
 | [enable_deletion_protection](variables.tf#L220) | Whether deletion protection should be enabled. | <code>bool</code> |  | <code>true</code> |
 | [name](variables.tf#L227) | The name of the resources. | <code>string</code> |  | <code>&#34;cx-as-0&#34;</code> |
-| [region](variables.tf#L256) | The GCP region where to deploy the resources. | <code>string</code> |  | <code>&#34;europe-west1&#34;</code> |
-| [region_discovery_engine](variables.tf#L263) | The multi-region where to deploy the data stores and the CX Agent Studio apps. | <code>string</code> |  | <code>&#34;eu&#34;</code> |
+| [observability_config](variables.tf#L244) | Monitoring of the agents and of the data governance controls: alerts, log-based metrics, a Cloud Monitoring dashboard and BigQuery reporting views. | <code title="object&#40;&#123;&#10;  alerts &#61; optional&#40;object&#40;&#123;&#10;    enabled &#61; optional&#40;bool, true&#41;&#10;    notification_channels &#61; optional&#40;list&#40;string&#41;, &#91;&#93;&#41;&#10;    notification_emails   &#61; optional&#40;list&#40;string&#41;, &#91;&#93;&#41;&#10;    out_of_band_changes &#61; optional&#40;bool, false&#41;&#10;    thresholds &#61; optional&#40;object&#40;&#123;&#10;      api_errors_per_5m             &#61; optional&#40;number, 5&#41;&#10;      backend_5xx_per_5m            &#61; optional&#40;number, 5&#41;&#10;      guardrail_triggers_per_15m    &#61; optional&#40;number, 10&#41;&#10;      llm_fallbacks_per_10m         &#61; optional&#40;number, 5&#41;&#10;      quota_utilization_percent     &#61; optional&#40;number, 60&#41;&#10;      reasoning_loop_limits_per_10m &#61; optional&#40;number, 5&#41;&#10;      session_errors_per_5m         &#61; optional&#40;number, 5&#41;&#10;      tool_errors_per_5m            &#61; optional&#40;number, 5&#41;&#10;      turn_latency_p95_ms           &#61; optional&#40;number, 10000&#41;&#10;    &#125;&#41;, &#123;&#125;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;  dashboard &#61; optional&#40;bool, true&#41;&#10;  reporting &#61; optional&#40;object&#40;&#123;&#10;    enabled &#61; optional&#40;bool, true&#41;&#10;    readers &#61; optional&#40;list&#40;string&#41;, &#91;&#93;&#41;&#10;  &#125;&#41;, &#123;&#125;&#41;&#10;&#125;&#41;">object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [region](variables.tf#L312) | The GCP region where to deploy the resources. | <code>string</code> |  | <code>&#34;europe-west1&#34;</code> |
+| [region_discovery_engine](variables.tf#L319) | The multi-region where to deploy the data stores and the CX Agent Studio apps. | <code>string</code> |  | <code>&#34;eu&#34;</code> |
 | [service_accounts](variables-fast.tf#L20) | The service accounts created for this stage. | <code title="map&#40;object&#40;&#123;&#10;  email     &#61; string&#10;  iam_email &#61; string&#10;  id        &#61; string&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [service_directory_configs](variables.tf#L283) | The service to create in Service Directory (key is the namespace name). | <code title="map&#40;object&#40;&#123;&#10;  cloud_dns_domain &#61; optional&#40;string&#41;&#10;  endpoints &#61; optional&#40;map&#40;object&#40;&#123;&#10;    address   &#61; string&#10;    port      &#61; number&#10;    create_lb &#61; optional&#40;bool, true&#41;&#10;    metadata  &#61; optional&#40;map&#40;string&#41;, &#123;&#125;&#41;&#10;  &#125;&#41;&#41;, &#123;&#125;&#41;&#10;  services &#61; optional&#40;map&#40;object&#40;&#123;&#10;    endpoints        &#61; list&#40;string&#41;&#10;    openapi_spec     &#61; string&#10;    allowed_ca_certs &#61; optional&#40;list&#40;string&#41;&#41;&#10;    metadata         &#61; optional&#40;map&#40;string&#41;, &#123;&#125;&#41;&#10;  &#125;&#41;&#41;, &#123;&#125;&#41;&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code title="&#123;&#10;  example-com &#61; &#123;&#10;    cloud_dns_domain &#61; &#34;example.com&#34;&#10;    endpoints &#61; &#123;&#10;      &#34;onprem&#47;onprem-01&#34; &#61; &#123;&#10;        address &#61; &#34;10.0.0.2&#34;&#10;        port    &#61; 443&#10;      &#125;&#10;    &#125;&#10;    services &#61; &#123;&#10;      onprem &#61; &#123;&#10;        endpoints    &#61; &#91;&#34;onprem-01&#34;&#93;&#10;        openapi_spec &#61; &#34;data&#47;onprem&#47;openapi-spec.yaml&#34;&#10;      &#125;&#10;    &#125;&#10;  &#125;&#10;&#125;">&#123;&#8230;&#125;</code> |
+| [service_directory_configs](variables.tf#L339) | The service to create in Service Directory (key is the namespace name). | <code title="map&#40;object&#40;&#123;&#10;  cloud_dns_domain &#61; optional&#40;string&#41;&#10;  endpoints &#61; optional&#40;map&#40;object&#40;&#123;&#10;    address   &#61; string&#10;    port      &#61; number&#10;    create_lb &#61; optional&#40;bool, true&#41;&#10;    metadata  &#61; optional&#40;map&#40;string&#41;, &#123;&#125;&#41;&#10;  &#125;&#41;&#41;, &#123;&#125;&#41;&#10;  services &#61; optional&#40;map&#40;object&#40;&#123;&#10;    endpoints        &#61; list&#40;string&#41;&#10;    openapi_spec     &#61; string&#10;    allowed_ca_certs &#61; optional&#40;list&#40;string&#41;&#41;&#10;    metadata         &#61; optional&#40;map&#40;string&#41;, &#123;&#125;&#41;&#10;  &#125;&#41;&#41;, &#123;&#125;&#41;&#10;&#125;&#41;&#41;">map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code title="&#123;&#10;  example-com &#61; &#123;&#10;    cloud_dns_domain &#61; &#34;example.com&#34;&#10;    endpoints &#61; &#123;&#10;      &#34;onprem&#47;onprem-01&#34; &#61; &#123;&#10;        address &#61; &#34;10.0.0.2&#34;&#10;        port    &#61; 443&#10;      &#125;&#10;    &#125;&#10;    services &#61; &#123;&#10;      onprem &#61; &#123;&#10;        endpoints    &#61; &#91;&#34;onprem-01&#34;&#93;&#10;        openapi_spec &#61; &#34;data&#47;onprem&#47;openapi-spec.yaml&#34;&#10;      &#125;&#10;    &#125;&#10;  &#125;&#10;&#125;">&#123;&#8230;&#125;</code> |
 | [subnet_self_links](variables-fast.tf#L32) | Shared VPCs subnet IDs. | <code>map&#40;map&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [vpc_self_links](variables-fast.tf#L40) | Shared VPC name => self link mappings. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [zones](variables.tf#L324) | The three zones in the region in use (suffixes, e.g. b for europe-west1-b). They must exist in var.region. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#34;b&#34;, &#34;c&#34;, &#34;d&#34;&#93;</code> |
+| [zones](variables.tf#L380) | The three zones in the region in use (suffixes, e.g. b for europe-west1-b). They must exist in var.region. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#34;b&#34;, &#34;c&#34;, &#34;d&#34;&#93;</code> |
 
 ## Outputs
 
@@ -183,4 +231,5 @@ The CA certificate is automatically embedded in the `run_example_com` platform t
 | [data_governance](outputs.tf#L113) | The security and compliance settings enforced on the apps. |  |
 | [datastores](outputs.tf#L127) | The data stores resource names. |  |
 | [deployment_kits](outputs.tf#L134) | The deployment kits of the apps (environment.json, platform toolsets). |  |
+| [observability](outputs.tf#L142) | The monitoring resources: alert policies, dashboards and reporting views. |  |
 <!-- END TFDOC -->

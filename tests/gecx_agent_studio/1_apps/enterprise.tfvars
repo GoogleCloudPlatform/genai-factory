@@ -79,4 +79,20 @@ data_governance_config = {
 
 enable_deletion_protection = false
 
+observability_config = {
+  alerts = {
+    notification_emails = ["cx-oncall@example.com"]
+    out_of_band_changes = true
+    thresholds = {
+      guardrail_triggers_per_15m = 5
+      quota_utilization_percent  = 75
+      tool_errors_per_5m         = null
+      turn_latency_p95_ms        = 8000
+    }
+  }
+  reporting = {
+    readers = ["group:cx-analysts@example.com"]
+  }
+}
+
 service_directory_configs = {}

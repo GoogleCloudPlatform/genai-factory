@@ -138,3 +138,26 @@ output "deployment_kits" {
     k => "gs://${module.build-bucket.name}/kits/${k}"
   }
 }
+
+output "observability" {
+  description = "The monitoring resources: alert policies, dashboards and reporting views."
+  value = {
+    alert_policies = merge(
+      { for k, v in google_monitoring_alert_policy.log_match : k => v.name },
+      { for k, v in google_monitoring_alert_policy.promql : k => v.name },
+      { for k, v in google_monitoring_alert_policy.threshold : k => v.name },
+    )
+    dashboard = try(
+      "https://console.cloud.google.com/monitoring/dashboards/builder/${element(split("/", google_monitoring_dashboard.default[0].id), 3)}?project=${var.project_id}",
+      null
+    )
+    quotas_dashboard = try(
+      "https://console.cloud.google.com/monitoring/dashboards/builder/${element(split("/", google_monitoring_dashboard.quotas[0].id), 3)}?project=${var.project_id}",
+      null
+    )
+    reporting_views = {
+      for k in keys(try(module.reporting-dataset[0].views, {})) :
+      k => "${var.project_id}.${module.reporting-dataset[0].dataset_id}.${k}"
+    }
+  }
+}

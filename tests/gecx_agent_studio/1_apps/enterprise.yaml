@@ -14,6 +14,26 @@
 # limitations under the License.
 
 values:
+  google_bigquery_dataset_access.reporting[0]:
+    condition: []
+    dataset:
+      - dataset:
+          - dataset_id: cx_as_0_reporting
+            project_id: your-project
+        target_types:
+          - VIEWS
+    dataset_id: cx_analytics
+    deletion_policy: DELETE
+    domain:
+    group_by_email:
+    iam_member:
+    project: your-project
+    role:
+    routine: []
+    special_group:
+    timeouts:
+    user_by_email:
+    view: []
   google_bigquery_table.conversations["cx-as-0"]:
     biglake_configuration: []
     clustering:
@@ -263,6 +283,1007 @@ values:
     project: your-project
     schema_id: cx-as-0-kb-schema
     timeouts:
+  google_logging_metric.default["ces/escalations"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: CX Agent Studio sessions ended with an escalation to a human agent.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      jsonPayload.diagnosticInfo.rootSpan.childSpans.attributes.name="end_session"
+      AND jsonPayload.diagnosticInfo.rootSpan.childSpans.attributes.args.session_escalated=true
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/escalations
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/guardrail_triggers"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: CX Agent Studio turns in which at least one guardrail was triggered.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      jsonPayload.diagnosticInfo.rootSpan.childSpans.attributes.triggered=true
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/guardrail_triggers
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/llm_fallbacks"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: CX Agent Studio turns where the LLM fell back to another model or
+      response.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      jsonPayload.diagnosticInfo.rootSpan.childSpans.attributes."fallback reason":*
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/llm_fallbacks
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/reasoning_loop_limit"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: CX Agent Studio turns that hit the maximum reasoning loop limit.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      severity>=ERROR AND jsonPayload.message:"reasoning loops for the input"
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/reasoning_loop_limit
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/redaction_calls"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: PII redaction (DLP de-identification) calls made by CX Agent Studio,
+      by status code (0 if successful).
+    disabled:
+    filter: logName="projects/your-project/logs/cloudaudit.googleapis.com%2Fdata_access"
+      AND protoPayload.serviceName="dlp.googleapis.com" AND protoPayload.methodName="google.privacy.dlp.v2.DlpService.DeidentifyContent"
+      AND protoPayload.authenticationInfo.principalEmail=~"^service-[0-9]+@gcp-sa-ces.iam.gserviceaccount.com$"
+    label_extractors:
+      status_code: EXTRACT(protoPayload.status.code)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: status_code
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/redaction_calls
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/session_errors"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: Failed CX Agent Studio session requests, by status code.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      severity>=ERROR
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+      code: EXTRACT(jsonPayload.code)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+          - description: ''
+            key: code
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/session_errors
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/tool_errors"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: CX Agent Studio turns with at least one failed tool call.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      jsonPayload.diagnosticInfo.messages.chunks.toolResponse.response.status="error"
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/tool_errors
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_logging_metric.default["ces/turn_latency"]:
+    bucket_name:
+    bucket_options:
+      - explicit_buckets:
+          - bounds:
+              - 250
+              - 500
+              - 750
+              - 1000
+              - 1500
+              - 2000
+              - 3000
+              - 4000
+              - 5000
+              - 7500
+              - 10000
+              - 15000
+              - 20000
+              - 30000
+              - 60000
+        exponential_buckets: []
+        linear_buckets: []
+    deletion_policy: DELETE
+    description: Latency of the CX Agent Studio responses, as perceived by the user.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      jsonPayload.turnCompleted=true
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: ms
+        value_type: DISTRIBUTION
+    name: ces/turn_latency
+    project: your-project
+    timeouts:
+    value_extractor: EXTRACT(jsonPayload.diagnosticInfo.rootSpan.attributes."perceived
+      latency (ms)")
+  google_logging_metric.default["ces/turns"]:
+    bucket_name:
+    bucket_options: []
+    deletion_policy: DELETE
+    description: Completed turns of CX Agent Studio sessions.
+    disabled:
+    filter: logName="projects/your-project/logs/ces.googleapis.com%2Fresponses" AND
+      jsonPayload.turnCompleted=true
+    label_extractors:
+      app_id: EXTRACT(labels.app_id)
+    metric_descriptor:
+      - display_name:
+        labels:
+          - description: ''
+            key: app_id
+            value_type: STRING
+        metric_kind: DELTA
+        unit: '1'
+        value_type: INT64
+    name: ces/turns
+    project: your-project
+    timeouts:
+    value_extractor:
+  google_monitoring_alert_policy.log_match["governance-changes"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit:
+          - period: 300s
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log:
+          - filter: logName="projects/your-project/logs/cloudaudit.googleapis.com%2Factivity"
+              AND ((protoPayload.serviceName="dlp.googleapis.com" AND protoPayload.methodName=~"DlpService.(Update|Delete)(Inspect|Deidentify)Template$")
+              OR (protoPayload.serviceName="ces.googleapis.com" AND protoPayload.methodName=~"AgentService.(UpdateSecuritySettings|DeleteApp)$")
+              OR (protoPayload.serviceName="serviceusage.googleapis.com" AND protoPayload.methodName:"DisableService"
+              AND protoPayload.resourceName=~"/services/(bigquery|ces|dlp|logging).googleapis.com$"))
+              AND NOT protoPayload.authenticationInfo.principalEmail="iac-rw@prefix-gf-gecx-as-0.iam.gserviceaccount.com"
+            label_extractors:
+              method: EXTRACT(protoPayload.methodName)
+              principal: EXTRACT(protoPayload.authenticationInfo.principalEmail)
+              resource: EXTRACT(protoPayload.resourceName)
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold: []
+        display_name: CX Agent Studio - governance controls changed outside Terraform
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - governance controls changed outside Terraform
+    documentation:
+      - content: "${log.extracted_label.principal} called ${log.extracted_label.method}\
+          \ on ${log.extracted_label.resource}.\n\nPII redaction templates, the tools\
+          \ endpoint control policy, the apps and the APIs they depend on are owned\
+          \ by Terraform. Review the change, then run `terraform plan` to detect and\
+          \ revert the drift.\n"
+        links: []
+        mime_type: text/markdown
+        subject: A CX Agent Studio governance control was changed outside Terraform
+    enabled: true
+    project: your-project
+    severity: CRITICAL
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.log_match["out-of-band-changes"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit:
+          - period: 300s
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log:
+          - filter: logName="projects/your-project/logs/cloudaudit.googleapis.com%2Factivity"
+              AND protoPayload.serviceName="ces.googleapis.com" AND NOT protoPayload.authenticationInfo.principalEmail=("iac-rw@prefix-gf-gecx-as-0.iam.gserviceaccount.com")
+              AND NOT protoPayload.authenticationInfo.principalEmail=~"@gcp-sa-ces.iam.gserviceaccount.com$"
+            label_extractors:
+              method: EXTRACT(protoPayload.methodName)
+              principal: EXTRACT(protoPayload.authenticationInfo.principalEmail)
+              resource: EXTRACT(protoPayload.resourceName)
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold: []
+        display_name: CX Agent Studio - app changes outside the deployment pipeline
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - app changes outside the deployment pipeline
+    documentation:
+      - content: "${log.extracted_label.principal} called ${log.extracted_label.method}\
+          \ on ${log.extracted_label.resource}.\n\nIn this environment, apps are only\
+          \ changed by the automation service account, which runs Terraform and deploys\
+          \ the agents. Review the change, then redeploy the app from the repository\
+          \ to revert it.\n"
+        links: []
+        mime_type: text/markdown
+        subject: A CX Agent Studio app was changed outside the deployment pipeline
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.log_match["redaction-failures"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit:
+          - period: 300s
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log:
+          - filter: logName="projects/your-project/logs/cloudaudit.googleapis.com%2Fdata_access"
+              AND protoPayload.serviceName="dlp.googleapis.com" AND protoPayload.methodName="google.privacy.dlp.v2.DlpService.DeidentifyContent"
+              AND protoPayload.authenticationInfo.principalEmail=~"^service-[0-9]+@gcp-sa-ces.iam.gserviceaccount.com$"
+              AND severity>=ERROR
+            label_extractors:
+              error: EXTRACT(protoPayload.status.message)
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold: []
+        display_name: CX Agent Studio - PII redaction failures
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - PII redaction failures
+    documentation:
+      - content: "CX Agent Studio could not de-identify conversation data with the\
+          \ DLP templates configured on the apps: ${log.extracted_label.error}\n\n\
+          - **NOT_FOUND or PERMISSION_DENIED** (deleted template, missing permissions):\
+          \ conversations are stored **unredacted** in the conversation history, in\
+          \ Cloud Logging and in the BigQuery export.\n- **Other errors**: the affected\
+          \ content is replaced with `[REDACTED]`.\n\nRestore the templates (`terraform\
+          \ apply`) or the permissions of the CX Agent Studio service agent. Then\
+          \ delete the affected conversations from the conversation history and from\
+          \ the BigQuery export.\n"
+        links: []
+        mime_type: text/markdown
+        subject: PII redaction is failing for CX Agent Studio conversations
+    enabled: true
+    project: your-project
+    severity: CRITICAL
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.promql["quota-utilization"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language:
+          - alert_rule:
+            disable_metric_validation: true
+            duration: 0s
+            evaluation_interval: 60s
+            labels:
+            query: (label_replace(100 * sum by (location, base_model) (sum_over_time({"__name__"="ces.googleapis.com/quota/run_session_llm_token_consumption/usage","monitored_resource"="ces.googleapis.com/Location"}[1m]))
+              / max by (location, base_model) (last_over_time({"__name__"="ces.googleapis.com/quota/run_session_llm_token_consumption/limit","monitored_resource"="ces.googleapis.com/Location"}[23h])),
+              "quota", "run_session_llm_tokens", "", "") or label_replace(100 * max
+              by (location, base_model) (max_over_time({"__name__"="ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/usage","monitored_resource"="ces.googleapis.com/Location"}[1m]))
+              / max by (location, base_model) (last_over_time({"__name__"="ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/limit","monitored_resource"="ces.googleapis.com/Location"}[23h])),
+              "quota", "concurrent_bidi_sessions", "", "") or label_replace(100 *
+              sum by (location, base_model) (sum_over_time({"__name__"="ces.googleapis.com/quota/evaluation_llm_token_consumption/usage","monitored_resource"="ces.googleapis.com/Location"}[1m]))
+              / max by (location, base_model) (last_over_time({"__name__"="ces.googleapis.com/quota/evaluation_llm_token_consumption/limit","monitored_resource"="ces.googleapis.com/Location"}[23h])),
+              "quota", "evaluation_llm_tokens", "", "") or label_replace(100 * sum
+              by (location, quota_metric) (sum_over_time({"__name__"="serviceruntime.googleapis.com/quota/rate/net_usage","monitored_resource"="consumer_quota","service"="ces.googleapis.com"}[1m]))
+              / max by (location, quota_metric) (last_over_time({"__name__"="serviceruntime.googleapis.com/quota/limit","monitored_resource"="consumer_quota","service"="ces.googleapis.com"}[23h])),
+              "quota", "$1", "quota_metric", "(.*)") or label_replace(100 * max by
+              (location, quota_metric) (last_over_time({"__name__"="serviceruntime.googleapis.com/quota/allocation/usage","monitored_resource"="consumer_quota","service"="ces.googleapis.com"}[23h]))
+              / max by (location, quota_metric) (last_over_time({"__name__"="serviceruntime.googleapis.com/quota/limit","monitored_resource"="consumer_quota","service"="ces.googleapis.com"}[23h])),
+              "quota", "$1", "quota_metric", "(.*)")) > 75
+            rule_group:
+        condition_sql: []
+        condition_threshold: []
+        display_name: CES quota utilization above 75%
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - quota utilization high
+    documentation:
+      - content: A CX Agent Studio quota (LLM tokens, concurrent audio sessions, evaluation
+          tokens, API rate, or apps allocation) exceeded 75% of its limit. Check the
+          CX Agent Studio - cx-as-0 - Quotas dashboard and request a quota increase
+          before traffic is throttled.
+        links: []
+        mime_type: text/markdown
+        subject: A CX Agent Studio quota exceeded 75% utilization
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["api-errors"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - resource.label.method
+                  - metric.label.response_code
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="consumed_api" AND resource.label.service="ces.googleapis.com"
+              AND metric.type="serviceruntime.googleapis.com/api/request_count" AND
+              metric.label.response_code_class="5xx"
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: CES API 5xx responses
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - resource.label.method
+                  - metric.label.response_code
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="consumed_api" AND resource.label.service="ces.googleapis.com"
+              AND metric.type="serviceruntime.googleapis.com/api/request_count" AND
+              metric.label.response_code="429"
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: CES API 429 responses
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - API 5xx / 429 errors
+    documentation:
+      - content: More than 5 CX Agent Studio API requests returned 5xx or 429 responses
+          in 5 minutes. Check Cloud Logging, the CES Quotas dashboard (for 429 throttling),
+          and Google Cloud Service Health.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio API calls are returning 5xx or 429 errors
+    enabled: true
+    project: your-project
+    severity: ERROR
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["guardrail-triggers"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 900s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.app_id
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="global" AND metric.type="logging.googleapis.com/user/ces/guardrail_triggers"
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: Turns with triggered guardrails
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - guardrail trigger spike
+    documentation:
+      - content: More than 5 turns triggered a guardrail in 15 minutes. Check recent
+          prompt/guardrail changes and the turns reporting view for affected apps.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio guardrail triggers spiked
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["llm-fallbacks"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 600s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.app_id
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="global" AND metric.type="logging.googleapis.com/user/ces/llm_fallbacks"
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: Turns with LLM fallbacks
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - LLM fallbacks
+    documentation:
+      - content: More than 5 turns triggered an LLM fallback in 10 minutes. Inspect
+          `fallback reason` attributes in `ces.googleapis.com/responses` logs and
+          check model quotas and latency.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio LLM fallbacks increased
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["quota-exceeded"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.base_model
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="ces.googleapis.com/Location" AND metric.type="ces.googleapis.com/quota/run_session_llm_token_consumption/exceeded"
+            forecast_options: []
+            threshold_value: 0
+            trigger:
+              - count: 1
+                percent:
+        display_name: LLM token quota exceeded
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.base_model
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="ces.googleapis.com/Location" AND metric.type="ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/exceeded"
+            forecast_options: []
+            threshold_value: 0
+            trigger:
+              - count: 1
+                percent:
+        display_name: Concurrent audio sessions quota exceeded
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.base_model
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="ces.googleapis.com/Location" AND metric.type="ces.googleapis.com/quota/evaluation_llm_token_consumption/exceeded"
+            forecast_options: []
+            threshold_value: 0
+            trigger:
+              - count: 1
+                percent:
+        display_name: Evaluation LLM token quota exceeded
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - resource.label.location
+                  - metric.label.quota_metric
+                per_series_aligner: ALIGN_COUNT_TRUE
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="consumer_quota" AND resource.label.service="ces.googleapis.com"
+              AND metric.type="serviceruntime.googleapis.com/quota/exceeded"
+            forecast_options: []
+            threshold_value: 0
+            trigger:
+              - count: 1
+                percent:
+        display_name: CES API quota exceeded
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - quota exceeded
+    documentation:
+      - content: Requests exceeded a CX Agent Studio quota (LLM tokens, concurrent
+          audio sessions, evaluation tokens, or API rate/allocation limits), so calls
+          are rejected. Check the CX Agent Studio - cx-as-0 - Quotas dashboard, and
+          request a quota increase if needed.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio requests are throttled
+    enabled: true
+    project: your-project
+    severity: ERROR
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["reasoning-loop-limit"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 600s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.app_id
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="global" AND metric.type="logging.googleapis.com/user/ces/reasoning_loop_limit"
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: Turns hitting reasoning loop limit
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - reasoning loop limit reached
+    documentation:
+      - content: More than 5 turns hit the maximum reasoning loop limit in 10 minutes.
+          Check `ces.googleapis.com/responses` error logs for multi-agent handoff
+          loops or stuck tool retries.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio agents are hitting the reasoning loop limit
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["session-errors"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.app_id
+                  - metric.label.code
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="global" AND metric.type="logging.googleapis.com/user/ces/session_errors"
+              AND NOT metric.label.code=monitoring.regex.full_match("1|3|9")
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: Failed session requests
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - session errors
+    documentation:
+      - content: More than 5 session requests failed in 5 minutes, excluding client
+          errors (CANCELLED, INVALID_ARGUMENT, FAILED_PRECONDITION). Check the ERROR
+          entries of the ces.googleapis.com/responses log.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio session requests are failing
+    enabled: true
+    project: your-project
+    severity: ERROR
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["tool-errors"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 300s
+                cross_series_reducer: REDUCE_SUM
+                group_by_fields:
+                  - metric.label.app_id
+                per_series_aligner: ALIGN_SUM
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="global" AND metric.type="logging.googleapis.com/user/ces/tool_errors"
+            forecast_options: []
+            threshold_value: 5
+            trigger:
+              - count: 1
+                percent:
+        display_name: Turns with failed tool calls
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - tool errors
+    documentation:
+      - content: More than 5 turns had failed tool calls in 5 minutes. Check the tool
+          backends, their connectivity (Service Directory, endpoint control policy)
+          and the tool_calls reporting view.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio tool calls are failing
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_alert_policy.threshold["turn-latency"]:
+    alert_strategy:
+      - auto_close: 1800s
+        notification_channel_strategy: []
+        notification_prompts:
+        notification_rate_limit: []
+    combiner: OR
+    conditions:
+      - condition_absent: []
+        condition_matched_log: []
+        condition_monitoring_query_language: []
+        condition_prometheus_query_language: []
+        condition_sql: []
+        condition_threshold:
+          - aggregations:
+              - alignment_period: 600s
+                cross_series_reducer: REDUCE_MAX
+                group_by_fields:
+                  - metric.label.app_id
+                per_series_aligner: ALIGN_PERCENTILE_95
+            comparison: COMPARISON_GT
+            denominator_aggregations: []
+            denominator_filter:
+            duration: 0s
+            evaluation_missing_data:
+            filter: resource.type="global" AND metric.type="logging.googleapis.com/user/ces/turn_latency"
+            forecast_options: []
+            threshold_value: 8000
+            trigger:
+              - count: 1
+                percent:
+        display_name: Response latency (p95)
+    deletion_policy: DELETE
+    display_name: CX Agent Studio - response latency
+    documentation:
+      - content: The 95th percentile of the response latency perceived by users was
+          above 8000 ms over 10 minutes. Check the LLM, tool and callback latencies
+          in the turns and tool_calls reporting views.
+        links: []
+        mime_type: text/markdown
+        subject: CX Agent Studio responses are slow
+    enabled: true
+    project: your-project
+    severity: WARNING
+    timeouts:
+    user_labels:
+  google_monitoring_dashboard.default[0]:
+    dashboard_json: '{"displayName":"CX Agent Studio - cx-as-0","mosaicLayout":{"columns":48,"tiles":[{"height":16,"widget":{"title":"Sessions","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"ces.googleapis.com/App\"
+      AND metric.type=\"ces.googleapis.com/app/session_count\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16},{"height":16,"widget":{"title":"Turns","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/turns\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":16},{"height":16,"widget":{"title":"Escalations
+      to human agents","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/escalations\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":32},{"height":16,"widget":{"title":"Response
+      latency perceived by users (p50, p95)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_MAX","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_PERCENTILE_50"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/turn_latency\""}}},{"plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_MAX","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_PERCENTILE_95"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/turn_latency\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"yPos":16},{"height":16,"widget":{"title":"Turns
+      with guardrail triggers","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/guardrail_triggers\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":16,"yPos":16},{"height":16,"widget":{"title":"Turns
+      with tool errors","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/tool_errors\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":32,"yPos":16},{"height":16,"widget":{"title":"Session
+      errors by status code","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id","metric.label.code"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/session_errors\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"yPos":32},{"height":16,"widget":{"title":"CES
+      API errors (5xx / 429)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.method","metric.label.response_code"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"consumed_api\"
+      AND resource.label.service=\"ces.googleapis.com\" AND metric.type=\"serviceruntime.googleapis.com/api/request_count\"
+      AND metric.label.response_code_class=\"5xx\""}}},{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.method","metric.label.response_code"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"consumed_api\"
+      AND resource.label.service=\"ces.googleapis.com\" AND metric.type=\"serviceruntime.googleapis.com/api/request_count\"
+      AND metric.label.response_code=\"429\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":16,"yPos":32},{"height":16,"widget":{"title":"LLM
+      fallbacks","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/llm_fallbacks\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":32,"yPos":32},{"height":16,"widget":{"title":"Reasoning
+      loop limit breaches","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"global\"
+      AND metric.type=\"logging.googleapis.com/user/ces/reasoning_loop_limit\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"yPos":48},{"height":16,"widget":{"title":"LLM
+      tokens","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.app_id"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"ces.googleapis.com/App\"
+      AND metric.type=\"ces.googleapis.com/app/token_consumption_count\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":16,"yPos":48},{"height":16,"widget":{"title":"LLM
+      token quota usage by model","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.base_model"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"ces.googleapis.com/Location\"
+      AND metric.type=\"ces.googleapis.com/quota/run_session_llm_token_consumption/usage\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"xPos":32,"yPos":48},{"height":16,"widget":{"title":"PII
+      redaction calls by status code (0: success)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["metric.label.status_code"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"audited_resource\"
+      AND metric.type=\"logging.googleapis.com/user/ces/redaction_calls\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":16,"yPos":64}]}}'
+    deletion_policy: DELETE
+    project: your-project
+    timeouts:
+  google_monitoring_dashboard.quotas[0]:
+    dashboard_json: '{"displayName":"CX Agent Studio - cx-as-0 - Quotas","mosaicLayout":{"columns":48,"tiles":[{"height":16,"widget":{"title":"All
+      CES quotas utilization (% of limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"${quota}
+      (${location}) ${base_model}","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((label_replace(100
+      * sum by (location, base_model) (sum_over_time({\"__name__\"=\"ces.googleapis.com/quota/run_session_llm_token_consumption/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m]))
+      / max by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/run_session_llm_token_consumption/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h])),
+      \"quota\", \"run_session_llm_tokens\", \"\", \"\") or label_replace(100 * max
+      by (location, base_model) (max_over_time({\"__name__\"=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m]))
+      / max by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h])),
+      \"quota\", \"concurrent_bidi_sessions\", \"\", \"\") or label_replace(100 *
+      sum by (location, base_model) (sum_over_time({\"__name__\"=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m]))
+      / max by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h])),
+      \"quota\", \"evaluation_llm_tokens\", \"\", \"\") or label_replace(100 * sum
+      by (location, quota_metric) (sum_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/rate/net_usage\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[1m]))
+      / max by (location, quota_metric) (last_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/limit\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[23h])),
+      \"quota\", \"$1\", \"quota_metric\", \"(.*)\") or label_replace(100 * max by
+      (location, quota_metric) (last_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/allocation/usage\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[23h]))
+      / max by (location, quota_metric) (last_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/limit\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[23h])),
+      \"quota\", \"$1\", \"quota_metric\", \"(.*)\"))[${__interval}:1m])"}}],"thresholds":[{"label":"Alert
+      threshold (75%)","targetAxis":"Y1","value":75}],"timeshiftDuration":"0s","yAxis":{"label":"%","scale":"LINEAR"}}},"width":48},{"height":16,"widget":{"title":"RunSession
+      LLM tokens (% of limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"${base_model}
+      (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((100
+      * sum by (location, base_model) (sum_over_time({\"__name__\"=\"ces.googleapis.com/quota/run_session_llm_token_consumption/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m]))
+      / max by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/run_session_llm_token_consumption/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h])))[${__interval}:1m])"}}],"thresholds":[{"label":"Alert
+      threshold (75%)","targetAxis":"Y1","value":75}],"timeshiftDuration":"0s","yAxis":{"label":"%","scale":"LINEAR"}}},"width":24,"yPos":16},{"height":16,"widget":{"title":"RunSession
+      LLM tokens (usage vs limit / min)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"usage:
+      ${base_model} (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((sum
+      by (location, base_model) (sum_over_time({\"__name__\"=\"ces.googleapis.com/quota/run_session_llm_token_consumption/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m])))[${__interval}:1m])"}},{"legendTemplate":"limit:
+      ${base_model} (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max
+      by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/run_session_llm_token_consumption/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h]))"}}],"timeshiftDuration":"0s","yAxis":{"label":"tokens/min","scale":"LINEAR"}}},"width":24,"xPos":24,"yPos":16},{"height":16,"widget":{"title":"Concurrent
+      Bidi / audio sessions (% of limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"${base_model}
+      (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((100
+      * max by (location, base_model) (max_over_time({\"__name__\"=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m]))
+      / max by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h])))[${__interval}:1m])"}}],"thresholds":[{"label":"Alert
+      threshold (75%)","targetAxis":"Y1","value":75}],"timeshiftDuration":"0s","yAxis":{"label":"%","scale":"LINEAR"}}},"width":24,"yPos":32},{"height":16,"widget":{"title":"Concurrent
+      Bidi / audio sessions (usage vs limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"usage:
+      ${base_model} (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max
+      by (location, base_model) (max_over_time({\"__name__\"=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[${__interval}]))"}},{"legendTemplate":"limit:
+      ${base_model} (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max
+      by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h]))"}}],"timeshiftDuration":"0s","yAxis":{"label":"sessions","scale":"LINEAR"}}},"width":24,"xPos":24,"yPos":32},{"height":16,"widget":{"title":"Evaluation
+      LLM tokens (% of limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"${base_model}
+      (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((100
+      * sum by (location, base_model) (sum_over_time({\"__name__\"=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m]))
+      / max by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h])))[${__interval}:1m])"}}],"thresholds":[{"label":"Alert
+      threshold (75%)","targetAxis":"Y1","value":75}],"timeshiftDuration":"0s","yAxis":{"label":"%","scale":"LINEAR"}}},"width":24,"yPos":48},{"height":16,"widget":{"title":"Evaluation
+      LLM tokens (usage vs limit / min)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"usage:
+      ${base_model} (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((sum
+      by (location, base_model) (sum_over_time({\"__name__\"=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/usage\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[1m])))[${__interval}:1m])"}},{"legendTemplate":"limit:
+      ${base_model} (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max
+      by (location, base_model) (last_over_time({\"__name__\"=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/limit\",\"monitored_resource\"=\"ces.googleapis.com/Location\"}[23h]))"}}],"timeshiftDuration":"0s","yAxis":{"label":"tokens/min","scale":"LINEAR"}}},"width":24,"xPos":24,"yPos":48},{"height":16,"widget":{"title":"CES
+      API rate quotas (% of limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"${quota_metric}
+      (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"max_over_time((100
+      * sum by (location, quota_metric) (sum_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/rate/net_usage\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[1m]))
+      / max by (location, quota_metric) (last_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/limit\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[23h])))[${__interval}:1m])"}}],"thresholds":[{"label":"Alert
+      threshold (75%)","targetAxis":"Y1","value":75}],"timeshiftDuration":"0s","yAxis":{"label":"%","scale":"LINEAR"}}},"width":24,"yPos":64},{"height":16,"widget":{"title":"CES
+      allocation quotas - Apps (% of limit)","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"${quota_metric}
+      (${location})","minAlignmentPeriod":"60s","plotType":"LINE","targetAxis":"Y1","timeSeriesQuery":{"prometheusQuery":"100
+      * max by (location, quota_metric) (last_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/allocation/usage\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[23h]))
+      / max by (location, quota_metric) (last_over_time({\"__name__\"=\"serviceruntime.googleapis.com/quota/limit\",\"monitored_resource\"=\"consumer_quota\",\"service\"=\"ces.googleapis.com\"}[23h]))"}}],"thresholds":[{"label":"Alert
+      threshold (75%)","targetAxis":"Y1","value":75}],"timeshiftDuration":"0s","yAxis":{"label":"%","scale":"LINEAR"}}},"width":24,"xPos":24,"yPos":64},{"height":16,"widget":{"title":"CES
+      quota exceeded events","xyChart":{"chartOptions":{"mode":"COLOR"},"dataSets":[{"legendTemplate":"RunSession
+      LLM tokens: ${metric.label.base_model}","plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.location","metric.label.base_model"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"ces.googleapis.com/Location\"
+      AND metric.type=\"ces.googleapis.com/quota/run_session_llm_token_consumption/exceeded\""}}},{"legendTemplate":"Concurrent
+      Bidi sessions: ${metric.label.base_model}","plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.location","metric.label.base_model"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"ces.googleapis.com/Location\"
+      AND metric.type=\"ces.googleapis.com/quota/concurrent/concurrent_bidi_run_session_operations/exceeded\""}}},{"legendTemplate":"Evaluation
+      LLM tokens: ${metric.label.base_model}","plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.location","metric.label.base_model"],"perSeriesAligner":"ALIGN_SUM"},"filter":"resource.type=\"ces.googleapis.com/Location\"
+      AND metric.type=\"ces.googleapis.com/quota/evaluation_llm_token_consumption/exceeded\""}}},{"legendTemplate":"API
+      quota: ${metric.label.quota_metric}","plotType":"STACKED_BAR","targetAxis":"Y1","timeSeriesQuery":{"timeSeriesFilter":{"aggregation":{"alignmentPeriod":"60s","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.location","metric.label.quota_metric"],"perSeriesAligner":"ALIGN_COUNT_TRUE"},"filter":"resource.type=\"consumer_quota\"
+      AND resource.label.service=\"ces.googleapis.com\" AND metric.type=\"serviceruntime.googleapis.com/quota/exceeded\""}}}],"timeshiftDuration":"0s","yAxis":{"scale":"LINEAR"}}},"width":48,"yPos":80}]}}'
+    deletion_policy: DELETE
+    project: your-project
+    timeouts:
+  google_monitoring_notification_channel.email["cx-oncall@example.com"]:
+    deletion_policy: DELETE
+    description:
+    display_name: CX Agent Studio cx-as-0 - cx-oncall@example.com
+    enabled: true
+    force_delete: false
+    labels:
+      email_address: cx-oncall@example.com
+    project: your-project
+    sensitive_labels: []
+    timeouts:
+    type: email
+    user_labels:
   google_storage_bucket_object.deployment_kit["cx-as-0/environment.json"]:
     bucket: prefix-cx-as-0-build
     cache_control:
@@ -442,17 +1463,395 @@ values:
     uniform_bucket_level_access: true
     versioning:
       - enabled: true
+  module.reporting-dataset[0].google_bigquery_dataset.default:
+    dataset_id: cx_as_0_reporting
+    default_collation:
+    default_encryption_configuration:
+      - kms_key_name: projects/kms-prj/locations/europe/keyRings/cx/cryptoKeys/bq
+    default_partition_expiration_ms:
+    default_rounding_mode:
+    default_table_expiration_ms:
+    delete_contents_on_destroy: true
+    deletion_policy: DELETE
+    description: KPIs of the CX Agent Studio apps, computed from the conversation
+      export. The views don't expose conversation content.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    external_catalog_dataset_options: []
+    external_dataset_reference: []
+    friendly_name: CX Agent Studio reporting
+    labels:
+    location: EU
+    max_time_travel_hours: '168'
+    project: your-project
+    resource_tags:
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.reporting-dataset[0].google_bigquery_dataset_iam_binding.authoritative["roles/bigquery.dataViewer"]:
+    condition: []
+    dataset_id: cx_as_0_reporting
+    members:
+      - group:cx-analysts@example.com
+    project: your-project
+    role: roles/bigquery.dataViewer
+  module.reporting-dataset[0].google_bigquery_table.views["conversations"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_as_0_reporting
+    deletion_policy: DELETE
+    deletion_protection: false
+    description: One row per conversation, with its outcome (ESCALATED, COMPLETED
+      or ABANDONED), without conversation content.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration: []
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: conversations
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning: []
+    view:
+      - query: "WITH source AS (\n  SELECT 'cx-as-0' AS app_id, conversation_id, turn_index,\
+          \ create_time, app_version_id, deployment_id, messages, root_spans FROM\
+          \ `your-project.cx_analytics.cx-as-0`\n  UNION ALL\n  SELECT 'cx-as-1' AS\
+          \ app_id, conversation_id, turn_index, create_time, app_version_id, deployment_id,\
+          \ messages, root_spans FROM `your-project.cx_analytics.cx-as-1`\n),\nturns\
+          \ AS (\n-- One row per turn, without conversation content.\n-- Source: the\
+          \ CX Agent Studio conversation export (diagnostic spans).\nSELECT\n  t.app_id,\n\
+          \  t.conversation_id,\n  t.turn_index,\n  t.create_time,\n  t.app_version_id,\n\
+          \  t.deployment_id,\n  -- The channel and the modality are only recorded\
+          \ in the first turn.\n  IFNULL(MAX(session.channel) OVER conversation, 'UNKNOWN')\
+          \ AS channel,\n  IFNULL(MAX(session.modality) OVER conversation, 'UNKNOWN')\
+          \ AS modality,\n  LAX_INT64(root.attributes['perceived latency (ms)']) AS\
+          \ perceived_latency_ms,\n  spans.llm_calls,\n  spans.input_tokens,\n  spans.output_tokens,\n\
+          \  spans.cached_tokens,\n  spans.thought_tokens,\n  spans.tool_calls,\n\
+          \  spans.tool_errors,\n  spans.tools,\n  spans.guardrail_triggers,\n  spans.guardrails_triggered,\n\
+          \  spans.errors,\n  spans.session_ended,\n  spans.session_escalated,\n \
+          \ (\n    SELECT COUNT(*)\n    FROM UNNEST(t.messages) AS m, UNNEST(JSON_QUERY_ARRAY(m.chunks))\
+          \ AS c\n    WHERE c.agentTransfer IS NOT NULL\n  ) AS agent_transfers\n\
+          FROM source AS t\nLEFT JOIN UNNEST(t.root_spans) AS root ON root.name =\
+          \ 'root'\nLEFT JOIN UNNEST([(\n  SELECT AS STRUCT\n    JSON_VALUE(c, '$.defaultVariables._session.channel')\
+          \ AS channel,\n    JSON_VALUE(c, '$.defaultVariables._session.modality')\
+          \ AS modality\n  FROM UNNEST(t.messages) AS m, UNNEST(JSON_QUERY_ARRAY(m.chunks))\
+          \ AS c\n  WHERE c.defaultVariables._session IS NOT NULL\n  LIMIT 1\n)])\
+          \ AS session\nLEFT JOIN UNNEST([(\n  SELECT AS STRUCT\n    COUNTIF(JSON_VALUE(s.name)\
+          \ = 'LLM') AS llm_calls,\n    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM',\
+          \ LAX_INT64(s.attributes['input token count']), 0)), 0) AS input_tokens,\n\
+          \    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM', LAX_INT64(s.attributes['output\
+          \ token count']), 0)), 0) AS output_tokens,\n    IFNULL(SUM(IF(JSON_VALUE(s.name)\
+          \ = 'LLM', LAX_INT64(s.attributes['cached token count']), 0)), 0) AS cached_tokens,\n\
+          \    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM', LAX_INT64(s.attributes['thought\
+          \ token count']), 0)), 0) AS thought_tokens,\n    -- end_session is reported\
+          \ separately.\n    COUNTIF(JSON_VALUE(s.name) IN ('Tool', 'Async Tool')\
+          \ AND JSON_VALUE(s.attributes.name) != 'end_session') AS tool_calls,\n \
+          \   COUNTIF(JSON_VALUE(s.name) IN ('Tool', 'Async Tool') AND s.attributes.error\
+          \ IS NOT NULL) AS tool_errors,\n    ARRAY_AGG(IF(JSON_VALUE(s.name) IN ('Tool',\
+          \ 'Async Tool') AND JSON_VALUE(s.attributes.name) != 'end_session', JSON_VALUE(s.attributes.name),\
+          \ NULL) IGNORE NULLS) AS tools,\n    COUNTIF(JSON_VALUE(s.name) = 'Guardrail'\
+          \ AND LAX_BOOL(s.attributes.triggered)) AS guardrail_triggers,\n    ARRAY_AGG(IF(JSON_VALUE(s.name)\
+          \ = 'Guardrail' AND LAX_BOOL(s.attributes.triggered), JSON_VALUE(s.attributes.name),\
+          \ NULL) IGNORE NULLS) AS guardrails_triggered,\n    COUNTIF(s.attributes.error\
+          \ IS NOT NULL) AS errors,\n    COUNTIF(JSON_VALUE(s.attributes.name) = 'end_session')\
+          \ > 0 AS session_ended,\n    COUNTIF(JSON_VALUE(s.attributes.name) = 'end_session'\
+          \ AND LAX_BOOL(s.attributes.args.session_escalated)) > 0 AS session_escalated\n\
+          \  FROM UNNEST(JSON_QUERY_ARRAY(root.child_spans)) AS s\n)]) AS spans\n\
+          WINDOW conversation AS (PARTITION BY t.app_id, t.conversation_id)\n)\n--\
+          \ One row per conversation, without conversation content.\n-- outcome: ESCALATED\
+          \ (end_session with session_escalated), COMPLETED (other\n-- end_session\
+          \ calls) or ABANDONED (not ended by the agent, including\n-- conversations\
+          \ still in progress).\nSELECT\n  app_id,\n  conversation_id,\n  MIN(create_time)\
+          \ AS start_time,\n  MAX(create_time) AS last_turn_time,\n  ANY_VALUE(channel)\
+          \ AS channel,\n  ANY_VALUE(modality) AS modality,\n  ARRAY_AGG(app_version_id\
+          \ IGNORE NULLS ORDER BY turn_index DESC LIMIT 1)[SAFE_OFFSET(0)] AS app_version_id,\n\
+          \  ARRAY_AGG(deployment_id IGNORE NULLS ORDER BY turn_index DESC LIMIT 1)[SAFE_OFFSET(0)]\
+          \ AS deployment_id,\n  COUNT(*) AS turns,\n  CASE\n    WHEN LOGICAL_OR(session_escalated)\
+          \ THEN 'ESCALATED'\n    WHEN LOGICAL_OR(session_ended) THEN 'COMPLETED'\n\
+          \    ELSE 'ABANDONED'\n  END AS outcome,\n  SUM(tool_calls) AS tool_calls,\n\
+          \  SUM(tool_errors) AS tool_errors,\n  SUM(guardrail_triggers) AS guardrail_triggers,\n\
+          \  SUM(agent_transfers) AS agent_transfers,\n  SUM(errors) AS errors,\n\
+          \  SUM(input_tokens) AS input_tokens,\n  SUM(output_tokens) AS output_tokens,\n\
+          \  SUM(cached_tokens) AS cached_tokens,\n  SUM(thought_tokens) AS thought_tokens,\n\
+          \  APPROX_QUANTILES(perceived_latency_ms, 100)[SAFE_OFFSET(50)] AS latency_p50_ms,\n\
+          \  APPROX_QUANTILES(perceived_latency_ms, 100)[SAFE_OFFSET(95)] AS latency_p95_ms\n\
+          FROM turns\nGROUP BY app_id, conversation_id\n"
+        use_legacy_sql: false
+  module.reporting-dataset[0].google_bigquery_table.views["daily_kpis"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_as_0_reporting
+    deletion_policy: DELETE
+    deletion_protection: false
+    description: 'Daily KPIs per app and channel: volumes, containment, escalation
+      and abandonment rates, latency, tool errors, guardrail triggers and LLM tokens.'
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration: []
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: daily_kpis
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning: []
+    view:
+      - query: "WITH source AS (\n  SELECT 'cx-as-0' AS app_id, conversation_id, turn_index,\
+          \ create_time, app_version_id, deployment_id, messages, root_spans FROM\
+          \ `your-project.cx_analytics.cx-as-0`\n  UNION ALL\n  SELECT 'cx-as-1' AS\
+          \ app_id, conversation_id, turn_index, create_time, app_version_id, deployment_id,\
+          \ messages, root_spans FROM `your-project.cx_analytics.cx-as-1`\n),\nturns\
+          \ AS (\n-- One row per turn, without conversation content.\n-- Source: the\
+          \ CX Agent Studio conversation export (diagnostic spans).\nSELECT\n  t.app_id,\n\
+          \  t.conversation_id,\n  t.turn_index,\n  t.create_time,\n  t.app_version_id,\n\
+          \  t.deployment_id,\n  -- The channel and the modality are only recorded\
+          \ in the first turn.\n  IFNULL(MAX(session.channel) OVER conversation, 'UNKNOWN')\
+          \ AS channel,\n  IFNULL(MAX(session.modality) OVER conversation, 'UNKNOWN')\
+          \ AS modality,\n  LAX_INT64(root.attributes['perceived latency (ms)']) AS\
+          \ perceived_latency_ms,\n  spans.llm_calls,\n  spans.input_tokens,\n  spans.output_tokens,\n\
+          \  spans.cached_tokens,\n  spans.thought_tokens,\n  spans.tool_calls,\n\
+          \  spans.tool_errors,\n  spans.tools,\n  spans.guardrail_triggers,\n  spans.guardrails_triggered,\n\
+          \  spans.errors,\n  spans.session_ended,\n  spans.session_escalated,\n \
+          \ (\n    SELECT COUNT(*)\n    FROM UNNEST(t.messages) AS m, UNNEST(JSON_QUERY_ARRAY(m.chunks))\
+          \ AS c\n    WHERE c.agentTransfer IS NOT NULL\n  ) AS agent_transfers\n\
+          FROM source AS t\nLEFT JOIN UNNEST(t.root_spans) AS root ON root.name =\
+          \ 'root'\nLEFT JOIN UNNEST([(\n  SELECT AS STRUCT\n    JSON_VALUE(c, '$.defaultVariables._session.channel')\
+          \ AS channel,\n    JSON_VALUE(c, '$.defaultVariables._session.modality')\
+          \ AS modality\n  FROM UNNEST(t.messages) AS m, UNNEST(JSON_QUERY_ARRAY(m.chunks))\
+          \ AS c\n  WHERE c.defaultVariables._session IS NOT NULL\n  LIMIT 1\n)])\
+          \ AS session\nLEFT JOIN UNNEST([(\n  SELECT AS STRUCT\n    COUNTIF(JSON_VALUE(s.name)\
+          \ = 'LLM') AS llm_calls,\n    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM',\
+          \ LAX_INT64(s.attributes['input token count']), 0)), 0) AS input_tokens,\n\
+          \    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM', LAX_INT64(s.attributes['output\
+          \ token count']), 0)), 0) AS output_tokens,\n    IFNULL(SUM(IF(JSON_VALUE(s.name)\
+          \ = 'LLM', LAX_INT64(s.attributes['cached token count']), 0)), 0) AS cached_tokens,\n\
+          \    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM', LAX_INT64(s.attributes['thought\
+          \ token count']), 0)), 0) AS thought_tokens,\n    -- end_session is reported\
+          \ separately.\n    COUNTIF(JSON_VALUE(s.name) IN ('Tool', 'Async Tool')\
+          \ AND JSON_VALUE(s.attributes.name) != 'end_session') AS tool_calls,\n \
+          \   COUNTIF(JSON_VALUE(s.name) IN ('Tool', 'Async Tool') AND s.attributes.error\
+          \ IS NOT NULL) AS tool_errors,\n    ARRAY_AGG(IF(JSON_VALUE(s.name) IN ('Tool',\
+          \ 'Async Tool') AND JSON_VALUE(s.attributes.name) != 'end_session', JSON_VALUE(s.attributes.name),\
+          \ NULL) IGNORE NULLS) AS tools,\n    COUNTIF(JSON_VALUE(s.name) = 'Guardrail'\
+          \ AND LAX_BOOL(s.attributes.triggered)) AS guardrail_triggers,\n    ARRAY_AGG(IF(JSON_VALUE(s.name)\
+          \ = 'Guardrail' AND LAX_BOOL(s.attributes.triggered), JSON_VALUE(s.attributes.name),\
+          \ NULL) IGNORE NULLS) AS guardrails_triggered,\n    COUNTIF(s.attributes.error\
+          \ IS NOT NULL) AS errors,\n    COUNTIF(JSON_VALUE(s.attributes.name) = 'end_session')\
+          \ > 0 AS session_ended,\n    COUNTIF(JSON_VALUE(s.attributes.name) = 'end_session'\
+          \ AND LAX_BOOL(s.attributes.args.session_escalated)) > 0 AS session_escalated\n\
+          \  FROM UNNEST(JSON_QUERY_ARRAY(root.child_spans)) AS s\n)]) AS spans\n\
+          WINDOW conversation AS (PARTITION BY t.app_id, t.conversation_id)\n),\n\
+          conversations AS (\n-- One row per conversation, without conversation content.\n\
+          -- outcome: ESCALATED (end_session with session_escalated), COMPLETED (other\n\
+          -- end_session calls) or ABANDONED (not ended by the agent, including\n\
+          -- conversations still in progress).\nSELECT\n  app_id,\n  conversation_id,\n\
+          \  MIN(create_time) AS start_time,\n  MAX(create_time) AS last_turn_time,\n\
+          \  ANY_VALUE(channel) AS channel,\n  ANY_VALUE(modality) AS modality,\n\
+          \  ARRAY_AGG(app_version_id IGNORE NULLS ORDER BY turn_index DESC LIMIT\
+          \ 1)[SAFE_OFFSET(0)] AS app_version_id,\n  ARRAY_AGG(deployment_id IGNORE\
+          \ NULLS ORDER BY turn_index DESC LIMIT 1)[SAFE_OFFSET(0)] AS deployment_id,\n\
+          \  COUNT(*) AS turns,\n  CASE\n    WHEN LOGICAL_OR(session_escalated) THEN\
+          \ 'ESCALATED'\n    WHEN LOGICAL_OR(session_ended) THEN 'COMPLETED'\n   \
+          \ ELSE 'ABANDONED'\n  END AS outcome,\n  SUM(tool_calls) AS tool_calls,\n\
+          \  SUM(tool_errors) AS tool_errors,\n  SUM(guardrail_triggers) AS guardrail_triggers,\n\
+          \  SUM(agent_transfers) AS agent_transfers,\n  SUM(errors) AS errors,\n\
+          \  SUM(input_tokens) AS input_tokens,\n  SUM(output_tokens) AS output_tokens,\n\
+          \  SUM(cached_tokens) AS cached_tokens,\n  SUM(thought_tokens) AS thought_tokens,\n\
+          \  APPROX_QUANTILES(perceived_latency_ms, 100)[SAFE_OFFSET(50)] AS latency_p50_ms,\n\
+          \  APPROX_QUANTILES(perceived_latency_ms, 100)[SAFE_OFFSET(95)] AS latency_p95_ms\n\
+          FROM turns\nGROUP BY app_id, conversation_id\n)\n-- Daily KPIs per app and\
+          \ channel (UTC days, by conversation start).\n-- containment_rate: conversations\
+          \ not escalated to a human agent.\n-- completion_rate: conversations ended\
+          \ by the agent without escalation.\nSELECT\n  DATE(c.start_time) AS date,\n\
+          \  c.app_id,\n  c.channel,\n  COUNT(*) AS conversations,\n  SUM(c.turns)\
+          \ AS turns,\n  COUNTIF(c.outcome = 'COMPLETED') AS completed,\n  COUNTIF(c.outcome\
+          \ = 'ESCALATED') AS escalated,\n  COUNTIF(c.outcome = 'ABANDONED') AS abandoned,\n\
+          \  SAFE_DIVIDE(COUNTIF(c.outcome != 'ESCALATED'), COUNT(*)) AS containment_rate,\n\
+          \  SAFE_DIVIDE(COUNTIF(c.outcome = 'COMPLETED'), COUNT(*)) AS completion_rate,\n\
+          \  SAFE_DIVIDE(COUNTIF(c.outcome = 'ESCALATED'), COUNT(*)) AS escalation_rate,\n\
+          \  SAFE_DIVIDE(COUNTIF(c.outcome = 'ABANDONED'), COUNT(*)) AS abandonment_rate,\n\
+          \  AVG(c.turns) AS avg_turns,\n  AVG(TIMESTAMP_DIFF(c.last_turn_time, c.start_time,\
+          \ SECOND)) AS avg_duration_seconds,\n  SUM(c.tool_calls) AS tool_calls,\n\
+          \  SUM(c.tool_errors) AS tool_errors,\n  SAFE_DIVIDE(SUM(c.tool_errors),\
+          \ SUM(c.tool_calls)) AS tool_error_rate,\n  SUM(c.guardrail_triggers) AS\
+          \ guardrail_triggers,\n  COUNTIF(c.guardrail_triggers > 0) AS conversations_with_guardrail_triggers,\n\
+          \  SUM(c.errors) AS errors,\n  SUM(c.input_tokens) AS input_tokens,\n  SUM(c.output_tokens)\
+          \ AS output_tokens,\n  SUM(c.cached_tokens) AS cached_tokens,\n  SUM(c.thought_tokens)\
+          \ AS thought_tokens,\n  ANY_VALUE(l.latency_p50_ms) AS latency_p50_ms,\n\
+          \  ANY_VALUE(l.latency_p95_ms) AS latency_p95_ms\nFROM conversations AS\
+          \ c\nLEFT JOIN (\n  SELECT\n    DATE(create_time) AS date,\n    app_id,\n\
+          \    channel,\n    APPROX_QUANTILES(perceived_latency_ms, 100)[SAFE_OFFSET(50)]\
+          \ AS latency_p50_ms,\n    APPROX_QUANTILES(perceived_latency_ms, 100)[SAFE_OFFSET(95)]\
+          \ AS latency_p95_ms\n  FROM turns\n  GROUP BY date, app_id, channel\n) AS\
+          \ l\n  ON l.date = DATE(c.start_time) AND l.app_id = c.app_id AND l.channel\
+          \ = c.channel\nGROUP BY date, app_id, channel\n"
+        use_legacy_sql: false
+  module.reporting-dataset[0].google_bigquery_table.views["tool_calls"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_as_0_reporting
+    deletion_policy: DELETE
+    deletion_protection: false
+    description: One row per tool call, with its latency and status, without arguments
+      and responses.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration: []
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: tool_calls
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning: []
+    view:
+      - query: "WITH source AS (\n  SELECT 'cx-as-0' AS app_id, conversation_id, turn_index,\
+          \ create_time, app_version_id, deployment_id, messages, root_spans FROM\
+          \ `your-project.cx_analytics.cx-as-0`\n  UNION ALL\n  SELECT 'cx-as-1' AS\
+          \ app_id, conversation_id, turn_index, create_time, app_version_id, deployment_id,\
+          \ messages, root_spans FROM `your-project.cx_analytics.cx-as-1`\n)\n-- One\
+          \ row per tool call, without arguments, responses or error messages.\nSELECT\n\
+          \  t.app_id,\n  t.conversation_id,\n  t.turn_index,\n  t.create_time,\n\
+          \  JSON_VALUE(s.attributes.agent) AS agent,\n  JSON_VALUE(s.attributes.name)\
+          \ AS tool,\n  JSON_VALUE(s.attributes.type) AS tool_type,\n  TIMESTAMP_DIFF(\n\
+          \    SAFE.TIMESTAMP(JSON_VALUE(s.endTime)),\n    SAFE.TIMESTAMP(JSON_VALUE(s.startTime)),\n\
+          \    MILLISECOND\n  ) AS latency_ms,\n  s.attributes.error IS NOT NULL AS\
+          \ failed\nFROM source AS t,\n  UNNEST(t.root_spans) AS root,\n  UNNEST(JSON_QUERY_ARRAY(root.child_spans))\
+          \ AS s\nWHERE root.name = 'root'\n  AND JSON_VALUE(s.name) IN ('Tool', 'Async\
+          \ Tool')\n  AND JSON_VALUE(s.attributes.name) != 'end_session'\n"
+        use_legacy_sql: false
+  module.reporting-dataset[0].google_bigquery_table.views["turns"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_as_0_reporting
+    deletion_policy: DELETE
+    deletion_protection: false
+    description: One row per turn, with latency, LLM tokens, tool calls and guardrail
+      triggers, without conversation content.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration: []
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: turns
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning: []
+    view:
+      - query: "WITH source AS (\n  SELECT 'cx-as-0' AS app_id, conversation_id, turn_index,\
+          \ create_time, app_version_id, deployment_id, messages, root_spans FROM\
+          \ `your-project.cx_analytics.cx-as-0`\n  UNION ALL\n  SELECT 'cx-as-1' AS\
+          \ app_id, conversation_id, turn_index, create_time, app_version_id, deployment_id,\
+          \ messages, root_spans FROM `your-project.cx_analytics.cx-as-1`\n)\n-- One\
+          \ row per turn, without conversation content.\n-- Source: the CX Agent Studio\
+          \ conversation export (diagnostic spans).\nSELECT\n  t.app_id,\n  t.conversation_id,\n\
+          \  t.turn_index,\n  t.create_time,\n  t.app_version_id,\n  t.deployment_id,\n\
+          \  -- The channel and the modality are only recorded in the first turn.\n\
+          \  IFNULL(MAX(session.channel) OVER conversation, 'UNKNOWN') AS channel,\n\
+          \  IFNULL(MAX(session.modality) OVER conversation, 'UNKNOWN') AS modality,\n\
+          \  LAX_INT64(root.attributes['perceived latency (ms)']) AS perceived_latency_ms,\n\
+          \  spans.llm_calls,\n  spans.input_tokens,\n  spans.output_tokens,\n  spans.cached_tokens,\n\
+          \  spans.thought_tokens,\n  spans.tool_calls,\n  spans.tool_errors,\n  spans.tools,\n\
+          \  spans.guardrail_triggers,\n  spans.guardrails_triggered,\n  spans.errors,\n\
+          \  spans.session_ended,\n  spans.session_escalated,\n  (\n    SELECT COUNT(*)\n\
+          \    FROM UNNEST(t.messages) AS m, UNNEST(JSON_QUERY_ARRAY(m.chunks)) AS\
+          \ c\n    WHERE c.agentTransfer IS NOT NULL\n  ) AS agent_transfers\nFROM\
+          \ source AS t\nLEFT JOIN UNNEST(t.root_spans) AS root ON root.name = 'root'\n\
+          LEFT JOIN UNNEST([(\n  SELECT AS STRUCT\n    JSON_VALUE(c, '$.defaultVariables._session.channel')\
+          \ AS channel,\n    JSON_VALUE(c, '$.defaultVariables._session.modality')\
+          \ AS modality\n  FROM UNNEST(t.messages) AS m, UNNEST(JSON_QUERY_ARRAY(m.chunks))\
+          \ AS c\n  WHERE c.defaultVariables._session IS NOT NULL\n  LIMIT 1\n)])\
+          \ AS session\nLEFT JOIN UNNEST([(\n  SELECT AS STRUCT\n    COUNTIF(JSON_VALUE(s.name)\
+          \ = 'LLM') AS llm_calls,\n    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM',\
+          \ LAX_INT64(s.attributes['input token count']), 0)), 0) AS input_tokens,\n\
+          \    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM', LAX_INT64(s.attributes['output\
+          \ token count']), 0)), 0) AS output_tokens,\n    IFNULL(SUM(IF(JSON_VALUE(s.name)\
+          \ = 'LLM', LAX_INT64(s.attributes['cached token count']), 0)), 0) AS cached_tokens,\n\
+          \    IFNULL(SUM(IF(JSON_VALUE(s.name) = 'LLM', LAX_INT64(s.attributes['thought\
+          \ token count']), 0)), 0) AS thought_tokens,\n    -- end_session is reported\
+          \ separately.\n    COUNTIF(JSON_VALUE(s.name) IN ('Tool', 'Async Tool')\
+          \ AND JSON_VALUE(s.attributes.name) != 'end_session') AS tool_calls,\n \
+          \   COUNTIF(JSON_VALUE(s.name) IN ('Tool', 'Async Tool') AND s.attributes.error\
+          \ IS NOT NULL) AS tool_errors,\n    ARRAY_AGG(IF(JSON_VALUE(s.name) IN ('Tool',\
+          \ 'Async Tool') AND JSON_VALUE(s.attributes.name) != 'end_session', JSON_VALUE(s.attributes.name),\
+          \ NULL) IGNORE NULLS) AS tools,\n    COUNTIF(JSON_VALUE(s.name) = 'Guardrail'\
+          \ AND LAX_BOOL(s.attributes.triggered)) AS guardrail_triggers,\n    ARRAY_AGG(IF(JSON_VALUE(s.name)\
+          \ = 'Guardrail' AND LAX_BOOL(s.attributes.triggered), JSON_VALUE(s.attributes.name),\
+          \ NULL) IGNORE NULLS) AS guardrails_triggered,\n    COUNTIF(s.attributes.error\
+          \ IS NOT NULL) AS errors,\n    COUNTIF(JSON_VALUE(s.attributes.name) = 'end_session')\
+          \ > 0 AS session_ended,\n    COUNTIF(JSON_VALUE(s.attributes.name) = 'end_session'\
+          \ AND LAX_BOOL(s.attributes.args.session_escalated)) > 0 AS session_escalated\n\
+          \  FROM UNNEST(JSON_QUERY_ARRAY(root.child_spans)) AS s\n)]) AS spans\n\
+          WINDOW conversation AS (PARTITION BY t.app_id, t.conversation_id)\n"
+        use_legacy_sql: false
 
 counts:
-  google_bigquery_table: 2
+  google_bigquery_dataset: 1
+  google_bigquery_dataset_access: 1
+  google_bigquery_dataset_iam_binding: 1
+  google_bigquery_table: 6
   google_ces_app: 2
   google_ces_security_settings: 1
   google_discovery_engine_data_store: 1
   google_discovery_engine_schema: 1
+  google_logging_metric: 9
+  google_monitoring_alert_policy: 12
+  google_monitoring_dashboard: 2
+  google_monitoring_notification_channel: 1
   google_storage_bucket: 3
   google_storage_bucket_object: 2
-  modules: 3
-  resources: 12
+  modules: 4
+  resources: 43
 
 outputs:
   apps:
@@ -485,3 +1884,4 @@ outputs:
   deployment_kits:
     cx-as-0: gs://prefix-cx-as-0-build/kits/cx-as-0
     cx-as-1: gs://prefix-cx-as-0-build/kits/cx-as-1
+  observability: __missing__

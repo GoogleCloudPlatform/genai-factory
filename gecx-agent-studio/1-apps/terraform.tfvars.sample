@@ -67,6 +67,23 @@ data_governance_config = {
 
 enable_deletion_protection = true
 
+observability_config = {
+  alerts = {
+    notification_emails = ["cx-platform-oncall@example.com"]
+    # Only CI/CD deploys to production apps: alert on any other change, for
+    # example from the console.
+    out_of_band_changes = true
+    thresholds = {
+      # Warn when any CES quota exceeds this % of its limit (null to disable).
+      quota_utilization_percent = 60
+    }
+  }
+  reporting = {
+    # Analysts can query the KPI views, without access to the conversations.
+    readers = ["group:cx-analysts@example.com"]
+  }
+}
+
 # Replace the sample on-premises endpoint with your own services, or set
 # endpoints and services to {} if you don't need on-premises connectivity
 # (and remove onprem_example_com from data/apps/cx-as-0/agents/root_agent/root_agent.json).

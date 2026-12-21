@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+governance_deny_policy = {
+  enabled              = true
+  exception_principals = ["principalSet://goog/group/security-admins@example.com"]
+}
+
 networking_config = {
   create              = false
   host_project_id     = "host-prj"
