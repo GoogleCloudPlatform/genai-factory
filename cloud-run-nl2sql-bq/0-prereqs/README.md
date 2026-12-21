@@ -25,6 +25,9 @@ Alternatively, you can use the more permissive `roles/owner` on the organization
 
 ## Deploy the stage
 
+> [!NOTE]
+> Ensure your Application Default Credentials have a quota project with `orgpolicy.googleapis.com` enabled (`gcloud auth application-default set-quota-project <existing-project>`) before running `terraform apply`, so `orgpolicy.googleapis.com` calls do not fall back to the default SDK project.
+
 ```shell
 cp terraform.tfvars.sample terraform.tfvars
 
@@ -33,6 +36,9 @@ cp terraform.tfvars.sample terraform.tfvars
 terraform init
 terraform apply
 ```
+
+> [!NOTE]
+> After `terraform apply` finishes, wait ~60s for the `roles/iam.serviceAccountTokenCreator` binding on `iac-rw` to propagate before running `1-apps`.
 
 You should now see the `providers.tf` and `terraform.auto.tfvars` files in the [1-apps folder](../1-apps/README.md). Enter the [1-apps folder](../1-apps/README.md) to proceed with the deployment.
 <!-- BEGIN TFDOC -->
