@@ -59,7 +59,7 @@ locals {
     ]...),
     local.run_namespace == null ? {} : {
       (replace("run_${local.run_namespace}", "/[^a-zA-Z0-9]+/", "_")) = {
-        allowed_ca_certs  = [local.run_ca_cert_der_b64]
+        allowed_ca_certs  = local.run_ca_certs_der_b64
         openapi_spec      = "data/cloud-run/openapi-spec.yaml"
         service_directory = module.service_directory[local.run_namespace].service_id["run"]
         uri               = local.run_hostname

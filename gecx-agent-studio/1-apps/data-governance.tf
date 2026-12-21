@@ -60,22 +60,30 @@ locals {
   redaction = {
     enabled = local._dg.redaction.enabled
     deidentify_template = (
-      local._create_dlp_templates.deidentify
-      ? join("/", [
-        google_data_loss_prevention_deidentify_template.default[0].parent,
-        "deidentifyTemplates",
-        google_data_loss_prevention_deidentify_template.default[0].template_id
-      ])
-      : local._dg.redaction.deidentify_template
+      local._dg.redaction.enabled
+      ? (
+        local._create_dlp_templates.deidentify
+        ? join("/", [
+          google_data_loss_prevention_deidentify_template.default[0].parent,
+          "deidentifyTemplates",
+          google_data_loss_prevention_deidentify_template.default[0].template_id
+        ])
+        : local._dg.redaction.deidentify_template
+      )
+      : null
     )
     inspect_template = (
-      local._create_dlp_templates.inspect
-      ? join("/", [
-        google_data_loss_prevention_inspect_template.default[0].parent,
-        "inspectTemplates",
-        google_data_loss_prevention_inspect_template.default[0].template_id
-      ])
-      : local._dg.redaction.inspect_template
+      local._dg.redaction.enabled
+      ? (
+        local._create_dlp_templates.inspect
+        ? join("/", [
+          google_data_loss_prevention_inspect_template.default[0].parent,
+          "inspectTemplates",
+          google_data_loss_prevention_inspect_template.default[0].template_id
+        ])
+        : local._dg.redaction.inspect_template
+      )
+      : null
     )
   }
 }

@@ -243,7 +243,8 @@ resource "google_ces_security_settings" "default" {
 check "region_consistency" {
   assert {
     condition = (
-      (var.region_discovery_engine == "eu") == startswith(var.region, "europe")
+      (var.region_discovery_engine == "eu" && startswith(var.region, "europe-")) ||
+      (var.region_discovery_engine == "us" && startswith(var.region, "us-"))
     )
     error_message = "var.region (${var.region}) and var.region_discovery_engine (${var.region_discovery_engine}) are in different geographies: this may break data residency requirements."
   }

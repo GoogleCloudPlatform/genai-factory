@@ -13,18 +13,17 @@
 # limitations under the License.
 
 locals {
-  # Base64 of the DER-encoded CA certificate, trusted by the toolset.
-  run_ca_cert_der_b64 = (
+  # Base64 of the DER-encoded CA certificates in the chain, trusted by the
+  # toolset.
+  run_ca_certs_der_b64 = (
     var.cloud_run_config.enable
-    ? replace(
-      regex(
+    ? [
+      for m in regexall(
         "-----BEGIN CERTIFICATE-----([^-]+)-----END CERTIFICATE-----",
         module.cas[0].ca_chains[var.name]
-      )[0],
-      "/\\s/",
-      ""
-    )
-    : null
+      ) : replace(m[0], "/\\s/", "")
+    ]
+    : []
   )
 }
 
