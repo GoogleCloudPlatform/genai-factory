@@ -15,7 +15,7 @@ CXAS="uvx --from cxas-scrapi==$${CXAS_SCRAPI_VERSION:-1.11.0} cxas --no-input"
 echo "Ingesting data store: ${ds_id}..."
 uv run scripts/kb_ingest.py \
   "$(dirname "${ds_config.schema_path}")" \
-  ${bucket_url_build}/kb/${ds_id} \
+  ${bucket_url_kb}/${ds_id} \
   ${ds_config.name}
 %{ endfor ~}
 
@@ -29,7 +29,15 @@ mkdir -p ./build &&
 gcloud storage cp --impersonate-service-account="$IAC_SA" \
   -r ${app.kit_url} ./build/ &&
 cp -r ./data/apps/${app_id} ./build/${app_id}/agent &&
-cp -r ./build/${app_id}/overlay/. ./build/${app_id}/agent/ &&
+([ ! -d ./build/${app_id}/overlay ] || cp -r ./build/${app_id}/overlay/. ./build/${app_id}/agent/) &&
+python3 -c 'import json, pathlib, sys
+app_p, env_p = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+app, env = json.loads(app_p.read_text()), json.loads(env_p.read_text())
+logging_cfg = env.get("app", {}).get("loggingSettings")
+if logging_cfg is not None:
+    app["loggingSettings"] = logging_cfg
+    app_p.write_text(json.dumps(app, indent=2) + "\n")
+' ./build/${app_id}/agent/app.json ./build/${app_id}/environment.json &&
 $CXAS lint \
   --app-dir ./build/${app_id}/agent \
   --env-file ./build/${app_id}/environment.json \

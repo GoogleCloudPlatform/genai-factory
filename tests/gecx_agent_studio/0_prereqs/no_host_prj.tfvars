@@ -13,8 +13,9 @@
 # limitations under the License.
 
 networking_config = {
-  create          = false
-  host_project_id = "host-prj"
+  create              = false
+  host_project_id     = "host-prj"
+  host_project_number = 123456789012
 }
 prefix = "your-prefix"
 project_config = {

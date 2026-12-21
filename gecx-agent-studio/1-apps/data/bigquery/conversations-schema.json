@@ -1,0 +1,106 @@
+[
+  {
+    "name": "project_id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "location",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "app_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "app_version_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "deployment_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "study_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "study_arm_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "conversation_id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "turn_index",
+    "type": "INTEGER",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "create_time",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "messages",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "role",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "event_time",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "chunks",
+        "type": "JSON",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "root_spans",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "name",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "start_time",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "end_time",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "attributes",
+        "type": "JSON",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "child_spans",
+        "type": "JSON",
+        "mode": "NULLABLE"
+      }
+    ]
+  }
+]

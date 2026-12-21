@@ -1,3 +1,4 @@
+---
 # Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,4 +16,5 @@
 module: gecx-agent-studio/1-apps
 
 tests:
+  enterprise:
   simple:

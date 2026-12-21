@@ -28,8 +28,9 @@ variable "enable_iac_sa_impersonation" {
 variable "networking_config" {
   description = "The networking configuration."
   type = object({
-    create          = optional(bool, true)
-    host_project_id = optional(string, "prj-host-0")
+    create              = optional(bool, true)
+    host_project_id     = optional(string, "prj-host-0")
+    host_project_number = optional(number)
     subnet = optional(object({
       ip_cidr_range = optional(string, "10.0.0.0/24")
       name          = optional(string, "sub-0")
@@ -42,6 +43,13 @@ variable "networking_config" {
   })
   nullable = false
   default  = {}
+  validation {
+    condition = (
+      var.networking_config.create ||
+      var.networking_config.host_project_number != null
+    )
+    error_message = "networking_config.host_project_number must be set when networking_config.create is false."
+  }
 }
 
 
