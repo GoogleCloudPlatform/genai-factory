@@ -30,7 +30,7 @@ buckets:
 
 service_accounts:
   # Automation SAs
-  iac-rw:
+  iac-rw: {}
 # Grant roles
 iam_by_principals:
   $iam_principals:service_accounts/_self_/iac-rw:
