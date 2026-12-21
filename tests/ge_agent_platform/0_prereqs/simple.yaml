@@ -693,8 +693,6 @@ values:
     role: roles/dns.peer
   module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/dns.reader"]:
     condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-hp-0
     role: roles/dns.reader
   ? module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/networkconnectivity.consumerNetworkAdmin"]
@@ -703,12 +701,6 @@ values:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
     project: test-gf-geap-hp-0
     role: roles/networkconnectivity.consumerNetworkAdmin
-  ? module.projects.module.projects-iam["host"].google_project_iam_binding.authoritative["roles/networkconnectivity.regionalEndpointAdmin"]
-  : condition: []
-    members:
-      - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
-    project: test-gf-geap-hp-0
-    role: roles/networkconnectivity.regionalEndpointAdmin
   ? module.projects.module.projects-iam["service-01"].google_org_policy_policy.default["discoveryengine.managed.disableCustomMcpServerConnector"]
   : dry_run_spec: []
     name: projects/test-gf-geap-0/policies/discoveryengine.managed.disableCustomMcpServerConnector
@@ -827,7 +819,7 @@ values:
     condition:
       - description: Automation service account delegated grants.
         expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/discoveryengine.agentspaceRestrictedUser',
-          'projects/test-gf-geap-0/roles/discoveryengineUserBusinessAiCodeOnly'])
+          'roles/networkservices.viewer', 'projects/test-gf-geap-0/roles/discoveryengineUserBusinessAiCodeOnly'])
         title: iac_rw_delegated_grants
     members:
       - serviceAccount:iac-rw@test-gf-geap-0.iam.gserviceaccount.com
@@ -1310,7 +1302,7 @@ counts:
   google_dns_response_policy_rule: 39
   google_org_policy_policy: 2
   google_project: 2
-  google_project_iam_binding: 23
+  google_project_iam_binding: 22
   google_project_iam_custom_role: 2
   google_project_iam_member: 27
   google_project_service: 19
@@ -1322,7 +1314,7 @@ counts:
   google_storage_project_service_account: 1
   local_file: 2
   modules: 9
-  resources: 142
+  resources: 141
   terraform_data: 2
 
 outputs:

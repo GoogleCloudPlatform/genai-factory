@@ -17,7 +17,10 @@ module: ge-agent-platform/1-apps
 
 tests:
   simple:
+  fast:
+  consumer_projects:
   iam:
   model_armor:
   gemini_enterprise:
   gemini_enterprise_global:
+  agent_gateway_region:

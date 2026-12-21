@@ -1,0 +1,523 @@
+---
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+values:
+  google_agent_registry_service.agent_registry_services["eu-endpoint"]:
+    agent_spec: []
+    deletion_policy: PREVENT
+    description:
+    display_name: EU Endpoint
+    endpoint_spec:
+      - type: NO_SPEC
+    interfaces:
+      - protocol_binding: HTTP_JSON
+        url: https://eu.example.com
+    location: eu
+    mcp_server_spec: []
+    project: test-gf-geap-0
+    service_id: eu-endpoint
+    timeouts:
+  google_agent_registry_service.agent_registry_services["regional-endpoint"]:
+    agent_spec: []
+    deletion_policy: PREVENT
+    description:
+    display_name: Regional Endpoint
+    endpoint_spec:
+      - type: NO_SPEC
+    interfaces:
+      - protocol_binding: HTTP_JSON
+        url: https://regional.example.com
+    location: europe-west1
+    mcp_server_spec: []
+    project: test-gf-geap-0
+    service_id: regional-endpoint
+    timeouts:
+  google_compute_network_attachment.agw_network_attachment:
+    connection_preference: ACCEPT_MANUAL
+    deletion_policy: DELETE
+    description:
+    name: agw-geap
+    producer_accept_lists: [test-gf-geap-0]
+    producer_reject_lists:
+    project: test-gf-geap-0
+    region: europe-west1
+    subnetworks:
+      - projects/test-gf-geap-hp-0/regions/europe-west1/subnetworks/sub-0
+    timeouts:
+  google_discovery_engine_assistant.default["ge-app-eu"]:
+    assistant_id: default_assistant
+    collection_id: default_collection
+    customer_policy:
+      - banned_phrases: []
+        model_armor_config:
+          - failure_mode: FAIL_CLOSED
+    default_web_grounding_toggle_off:
+    deletion_policy: ABANDON
+    description:
+    display_name: Default Assistant
+    engine_id: ge-app-eu
+    generation_config: []
+    location: eu
+    project: test-gf-geap-0
+    timeouts:
+    web_grounding_type:
+  google_discovery_engine_search_engine.default["ge-app-eu"]:
+    app_type: APP_TYPE_INTRANET
+    collection_id: default_collection
+    common_config: []
+    data_store_ids: []
+    deletion_policy: PREVENT
+    disable_analytics:
+    display_name: Gemini Enterprise EU
+    engine_id: ge-app-eu
+    industry_vertical: GENERIC
+    kms_key_name:
+    location: eu
+    procurement_contact_emails:
+    project: test-gf-geap-0
+    search_engine_config:
+      - search_add_ons: [SEARCH_ADD_ON_LLM]
+        search_tier: SEARCH_TIER_ENTERPRISE
+    timeouts:
+  google_model_armor_template.default["agent-gateway-to-external"]:
+    deletion_policy: PREVENT
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    filter_config:
+      - filter_rule_settings: []
+        malicious_uri_filter_settings:
+          - filter_enforcement: ENABLED
+        pi_and_jailbreak_filter_settings:
+          - confidence_level: MEDIUM_AND_ABOVE
+            filter_enforcement: ENABLED
+        rai_settings:
+          - rai_filters:
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: DANGEROUS
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HARASSMENT
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HATE_SPEECH
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: SEXUALLY_EXPLICIT
+        sdp_settings:
+          - advanced_config: []
+            basic_config:
+              - filter_enforcement: ENABLED
+    labels:
+    location: europe-west1
+    project: test-gf-geap-0
+    template_id: agent-gateway-to-external
+    template_metadata:
+      - custom_llm_response_safety_error_code: 401
+        custom_llm_response_safety_error_message: This is a custom error message for
+          LLM response
+        custom_prompt_safety_error_code: 400
+        custom_prompt_safety_error_message: This is a custom error message for prompt
+        data_residency_compliant: true
+        enforcement_type: INSPECT_AND_BLOCK
+        filter_version_selector:
+          - alias: FILTER_VERSION_ALIAS_STABLE
+            version:
+        ignore_partial_invocation_failures: false
+        log_sanitize_operations: false
+        log_template_operations: true
+        modalities: [MODALITY_TEXT]
+        multi_language_detection:
+          - enable_multi_language_detection: true
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  google_model_armor_template.default["external-to-agent-gateway"]:
+    deletion_policy: PREVENT
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    filter_config:
+      - filter_rule_settings: []
+        malicious_uri_filter_settings:
+          - filter_enforcement: ENABLED
+        pi_and_jailbreak_filter_settings:
+          - confidence_level: MEDIUM_AND_ABOVE
+            filter_enforcement: ENABLED
+        rai_settings:
+          - rai_filters:
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: DANGEROUS
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HARASSMENT
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HATE_SPEECH
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: SEXUALLY_EXPLICIT
+        sdp_settings:
+          - advanced_config: []
+            basic_config:
+              - filter_enforcement: ENABLED
+    labels:
+    location: europe-west1
+    project: test-gf-geap-0
+    template_id: external-to-agent-gateway
+    template_metadata:
+      - custom_llm_response_safety_error_code: 401
+        custom_llm_response_safety_error_message: This is a custom error message for
+          LLM response
+        custom_prompt_safety_error_code: 400
+        custom_prompt_safety_error_message: This is a custom error message for prompt
+        data_residency_compliant: true
+        enforcement_type: INSPECT_AND_BLOCK
+        filter_version_selector:
+          - alias: FILTER_VERSION_ALIAS_STABLE
+            version:
+        ignore_partial_invocation_failures: false
+        log_sanitize_operations: false
+        log_template_operations: true
+        modalities: [MODALITY_TEXT]
+        multi_language_detection:
+          - enable_multi_language_detection: true
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  google_model_armor_template.default["ge-to-user"]:
+    deletion_policy: PREVENT
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    filter_config:
+      - filter_rule_settings: []
+        malicious_uri_filter_settings:
+          - filter_enforcement: ENABLED
+        pi_and_jailbreak_filter_settings:
+          - confidence_level: MEDIUM_AND_ABOVE
+            filter_enforcement: ENABLED
+        rai_settings:
+          - rai_filters:
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: DANGEROUS
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HARASSMENT
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HATE_SPEECH
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: SEXUALLY_EXPLICIT
+        sdp_settings:
+          - advanced_config: []
+            basic_config:
+              - filter_enforcement: ENABLED
+    labels:
+    location: eu
+    project: test-gf-geap-0
+    template_id: ge-to-user
+    template_metadata:
+      - custom_llm_response_safety_error_code: 401
+        custom_llm_response_safety_error_message: This is a custom error message for
+          LLM response
+        custom_prompt_safety_error_code: 400
+        custom_prompt_safety_error_message: This is a custom error message for prompt
+        data_residency_compliant: true
+        enforcement_type: INSPECT_AND_BLOCK
+        filter_version_selector:
+          - alias: FILTER_VERSION_ALIAS_STABLE
+            version:
+        ignore_partial_invocation_failures: false
+        log_sanitize_operations: false
+        log_template_operations: true
+        modalities: [MODALITY_TEXT, MODALITY_IMAGE]
+        multi_language_detection:
+          - enable_multi_language_detection: true
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  google_model_armor_template.default["user-to-ge"]:
+    deletion_policy: PREVENT
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    filter_config:
+      - filter_rule_settings: []
+        malicious_uri_filter_settings:
+          - filter_enforcement: ENABLED
+        pi_and_jailbreak_filter_settings:
+          - confidence_level: MEDIUM_AND_ABOVE
+            filter_enforcement: ENABLED
+        rai_settings:
+          - rai_filters:
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: DANGEROUS
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HARASSMENT
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: HATE_SPEECH
+              - confidence_level: LOW_AND_ABOVE
+                filter_type: SEXUALLY_EXPLICIT
+        sdp_settings:
+          - advanced_config: []
+            basic_config:
+              - filter_enforcement: ENABLED
+    labels:
+    location: eu
+    project: test-gf-geap-0
+    template_id: user-to-ge
+    template_metadata:
+      - custom_llm_response_safety_error_code: 401
+        custom_llm_response_safety_error_message: This is a custom error message for
+          LLM response
+        custom_prompt_safety_error_code: 400
+        custom_prompt_safety_error_message: This is a custom error message for prompt
+        data_residency_compliant: true
+        enforcement_type: INSPECT_AND_BLOCK
+        filter_version_selector:
+          - alias: FILTER_VERSION_ALIAS_STABLE
+            version:
+        ignore_partial_invocation_failures: false
+        log_sanitize_operations: false
+        log_template_operations: true
+        modalities: [MODALITY_TEXT, MODALITY_IMAGE]
+        multi_language_detection:
+          - enable_multi_language_detection: true
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.agent_gateway_egress.google_iam_project_access_policy.default["agw-geap"]:
+    access_policy_id: agw-geap
+    annotations:
+    deletion_policy: DELETE
+    details:
+      - rules:
+          - description: Allow calling stage-registered EU endpoint
+            effect: ALLOW
+            excluded_principals: []
+            operation:
+              - excluded_permissions: []
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/user@example.com]
+          - conditions:
+              - expression: destination.agent_registry.endpoint.name == 'projects/test-gf-geap-0/locations/europe-west1/endpoints/external-endpoint'
+                service: iap.googleapis.com
+            description: Allow calling external regional endpoint
+            effect: ALLOW
+            excluded_principals: []
+            operation:
+              - excluded_permissions: []
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/user@example.com]
+          - description: Allow calling stage-registered regional endpoint
+            effect: ALLOW
+            excluded_principals: []
+            operation:
+              - excluded_permissions: []
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/user@example.com]
+          - conditions:
+              - expression: destination.is_registered == true && destination.agent_registry.location
+                  == 'europe-west1'
+                service: iap.googleapis.com
+            description: Allow registry-wide egress
+            effect: ALLOW
+            excluded_principals: []
+            operation:
+              - excluded_permissions: []
+                permissions: [iap.googleapis.com/resources.egressViaIAP]
+            principals: [principal://goog/subject/registry@example.com]
+    display_name: GEAP Egress Access Policy
+    location: global
+    project: test-gf-geap-0
+    timeouts:
+  module.agent_gateway_egress.google_iam_projects_policy_binding.default["agw-geap"]:
+    annotations:
+    condition: []
+    deletion_policy: DELETE
+    display_name: GEAP Egress Access Policy
+    location: global
+    policy: projects/test-gf-geap-0/locations/global/accessPolicies/agw-geap
+    policy_binding_id: agw-geap
+    policy_kind: ACCESS
+    project: test-gf-geap-0
+    target:
+      - principal_set:
+        resource: //cloudresourcemanager.googleapis.com/projects/test-gf-geap-0
+    timeouts:
+  module.agent_gateway_egress.google_network_security_authz_policy.iap[0]:
+    action: CUSTOM
+    custom_provider:
+      - authz_extension:
+          - {}
+        cloud_iap: []
+    deletion_policy: DELETE
+    description:
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    http_rules: []
+    labels:
+    location: europe-west1
+    name: agw-geap-iap
+    network_rules: []
+    policy_profile: REQUEST_AUTHZ
+    project: test-gf-geap-0
+    target:
+      - load_balancing_scheme:
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.agent_gateway_egress.google_network_security_authz_policy.model_armor[0]:
+    action: CUSTOM
+    custom_provider:
+      - authz_extension:
+          - {}
+        cloud_iap: []
+    deletion_policy: DELETE
+    description:
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    http_rules: []
+    labels:
+    location: europe-west1
+    name: agw-geap-ma
+    network_rules: []
+    policy_profile: CONTENT_AUTHZ
+    project: test-gf-geap-0
+    target:
+      - load_balancing_scheme:
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.agent_gateway_egress.google_network_services_agent_connectivity_template.default[0]:
+    access_path: AGENT_TO_ANYWHERE
+    access_types: [PRIVATE]
+    agent_compute:
+    agent_connectivity_template_id: agw-geap
+    deletion_policy: DELETE
+    deployment_model:
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    egress_network_config:
+      - dns_peering_config: []
+        tls_config: []
+        vpc_egress: ALL_TRAFFIC
+    labels:
+    location: europe-west1
+    project: test-gf-geap-0
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.agent_gateway_egress.google_network_services_agent_gateway.default:
+    agent_connectivity_template: projects/1234567890/locations/europe-west1/agentConnectivityTemplates/agw-geap
+    deletion_policy: DELETE
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    google_managed:
+      - governed_access_path: AGENT_TO_ANYWHERE
+    labels:
+    location: europe-west1
+    name: agw-geap
+    network_config: []
+    project: test-gf-geap-0
+    protocols:
+    registries:
+      - //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west1
+    self_managed: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.agent_gateway_egress.google_network_services_authz_extension.iap[0]:
+    authority:
+    deletion_policy: DELETE
+    description:
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    fail_open: false
+    forward_attributes:
+    forward_headers:
+    labels:
+    load_balancing_scheme:
+    location: europe-west1
+    metadata:
+      iapPolicyVersion: V2
+    name: agw-geap-iap
+    project: test-gf-geap-0
+    service: iap.googleapis.com
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeout: 2s
+    timeouts:
+  module.agent_gateway_egress.google_network_services_authz_extension.model_armor[0]:
+    authority:
+    deletion_policy: DELETE
+    description:
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    fail_open: false
+    forward_attributes:
+    forward_headers:
+    labels:
+    load_balancing_scheme:
+    location: europe-west1
+    name: agw-geap-ma
+    project: test-gf-geap-0
+    service: modelarmor.europe-west1.rep.googleapis.com
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeout: 2s
+    timeouts:
+  terraform_data.app_agent_gateway_patch["ge-app-eu"]:
+    input:
+    output:
+    triggers_replace:
+      collection_id: default_collection
+  terraform_data.app_data_stores["ge-app-eu"]:
+    input:
+    output:
+    triggers_replace:
+      collection_id: default_collection
+      connectors: '[]'
+      data_store_ids: '[]'
+      mcp_connectors: '[]'
+      native_stores: '[]'
+counts:
+  google_agent_registry_service: 2
+  google_compute_network_attachment: 1
+  google_discovery_engine_assistant: 1
+  google_discovery_engine_search_engine: 1
+  google_iam_project_access_policy: 1
+  google_iam_projects_policy_binding: 1
+  google_model_armor_template: 4
+  google_network_security_authz_policy: 2
+  google_network_services_agent_connectivity_template: 1
+  google_network_services_agent_gateway: 1
+  google_network_services_authz_extension: 2
+  modules: 1
+  resources: 19
+  terraform_data: 2
+outputs:
+  access_policy_ids: __missing__
+  agent_connectivity_template_ids:
+    egress: projects/1234567890/locations/europe-west1/agentConnectivityTemplates/agw-geap
+  agent_gateway_ids: __missing__
+  agent_registry_service_names: __missing__
+  agent_registry_uris:
+    eu: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/eu
+    global: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/global
+    regional: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/europe-west1
+    us: //agentregistry.googleapis.com/projects/test-gf-geap-0/locations/us
+  gemini_enterprise_acl_config_id:
+  gemini_enterprise_antigravity_principals: []
+  gemini_enterprise_app_iam_principals: []
+  gemini_enterprise_app_names: __missing__
+  gemini_enterprise_assistant_names: __missing__
+  gemini_enterprise_cmek_config_id:
+  gemini_enterprise_data_connector_names: {}
+  gemini_enterprise_data_store_names: {}
+  gemini_enterprise_user_store_id:
+  gemini_enterprise_widget_config_names: {}
+  model_armor_template_names: __missing__
+  policy_binding_ids: __missing__

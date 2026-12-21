@@ -23,15 +23,25 @@ locals {
     ? null
     : {
       domains = local._agw_networking.dns_peering_config.domains
-      target_network = coalesce(
-        local._agw_networking.dns_peering_config.target_network,
-        local.vpc
+      target_network = (
+        local._agw_networking.dns_peering_config.target_network == null
+        ? local.vpc
+        : lookup(
+          var.vpc_self_links,
+          trimprefix(
+            local._agw_networking.dns_peering_config.target_network,
+            "$networks:"
+          ),
+          local._agw_networking.dns_peering_config.target_network
+        )
       )
     }
   )
 
   vpc = lookup(
-    var.vpc_self_links, var.networking_config.vpc, var.networking_config.vpc
+    var.vpc_self_links,
+    trimprefix(var.networking_config.vpc, "$networks:"),
+    var.networking_config.vpc
   )
 }
 
@@ -39,7 +49,7 @@ locals {
 resource "google_compute_network_attachment" "agw_network_attachment" {
   name                  = var.name
   project               = var.project_id
-  region                = var.region
+  region                = local.agent_gateway_region
   connection_preference = "ACCEPT_MANUAL"
   subnetworks           = [local.subnetwork]
   producer_accept_lists = [var.project_id]
@@ -56,7 +66,7 @@ module "agent_gateway_egress" {
   source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-gateway?ref=v61.0.0"
   project_id     = var.project_id
   project_number = var.number
-  region         = var.region
+  region         = local.agent_gateway_region
   name           = var.name
   access_path    = "AGENT_TO_ANYWHERE"
   # Registry locations default to regional
@@ -75,6 +85,7 @@ module "agent_gateway_egress" {
     vpc_egress                  = local._agw_networking.vpc_egress
   }
   context = {
+    networks = var.vpc_self_links
     psc_network_attachments = {
       (var.name) = google_compute_network_attachment.agw_network_attachment.id
     }
@@ -101,4 +112,16 @@ module "agent_gateway_egress" {
     : null
   )
   access_policies = local.access_policies
+}
+
+# Grant each consumer runtime project's Vertex AI service agent read access to
+# Agent Gateways in this project so cross-project CreateReasoningEngine calls
+# can inspect and attach to the gateway.
+resource "google_project_iam_member" "agw_consumer_viewer" {
+  for_each = toset(
+    coalesce(var.agent_gateway_config.consumer_project_numbers, [])
+  )
+  project = var.project_id
+  role    = "roles/networkservices.viewer"
+  member  = "serviceAccount:service-${each.value}@gcp-sa-aiplatform.iam.gserviceaccount.com"
 }

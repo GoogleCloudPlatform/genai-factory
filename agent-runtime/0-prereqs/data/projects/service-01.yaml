@@ -26,6 +26,8 @@ services:
   - compute.googleapis.com
   # Used to leverage Firestore to store agent info (sessions, tasks)
   - firestore.googleapis.com
+  # To create the custom role for PSC network attachment updates
+  - iam.googleapis.com
   - logging.googleapis.com
   - monitoring.googleapis.com
   - serviceusage.googleapis.com
@@ -42,9 +44,20 @@ org_policies:
           values:
             - projects/${try(projects["host"], networking_config["host_project_id"])}/regions/${networking_config["region"]}/subnetworks/${networking_config["subnet_name"]}
 
+custom_roles:
+  psc_manager:
+    title: PSC manager
+    description: Allows identities to manage network attachments and accept PSC-I
+      connections.
+    permissions:
+      - compute.networkAttachments.create
+      - compute.networkAttachments.delete
+      - compute.networkAttachments.get
+      - compute.networkAttachments.update
+      - compute.regionOperations.get
+
 buckets:
   iac-state:
-    description: Terraform state bucket
     iam:
       roles/storage.objectUser:
         - $iam_principals:service_accounts/_self_/iac-rw
@@ -65,6 +78,11 @@ iam_by_principals:
     - roles/serviceusage.serviceUsageAdmin
     # Next role used for Firestore
     - roles/datastore.owner
+    # Manage PSC-I network attachment
+    - $custom_roles:psc_manager
+  # Update PSC-I network attachment accept list
+  $iam_principals:service_agents/_self_/aiplatform:
+    - $custom_roles:psc_manager
 
 # Delegated grant: iac-rw can set project IAM, but the condition limits it to
 # granting the agent identity the role it needs in 1-apps.

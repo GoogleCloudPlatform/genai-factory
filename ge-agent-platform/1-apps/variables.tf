@@ -85,8 +85,9 @@ variable "access_policies" {
 }
 
 variable "agent_gateway_config" {
-  description = "Agent Gateway configuration including VPC connectivity and authorization extensions."
+  description = "Agent Gateway configuration including VPC connectivity, authorization extensions, and consumer projects."
   type = object({
+    consumer_project_numbers = optional(list(string), [])
     egress = optional(object({
       iap = optional(object({
         fail_open = optional(bool, false)
@@ -119,6 +120,16 @@ variable "agent_gateway_config" {
   })
   nullable = false
   default  = {}
+
+  validation {
+    condition = alltrue([
+      for n in coalesce(
+        var.agent_gateway_config.consumer_project_numbers, []
+      ) :
+      can(regex("^[0-9]+$", n))
+    ])
+    error_message = "Each 'consumer_project_numbers' element must be a numeric project number."
+  }
 
   validation {
     condition = (
@@ -189,6 +200,30 @@ variable "agent_gateway_config" {
       ])
     )
     error_message = "When Agent Gateway Model Armor is enabled, 'request_direction' and 'response_direction' must exist in 'var.model_armor_templates'."
+  }
+}
+
+variable "agent_gateway_region" {
+  description = "Optional GCP region overriding var.region for the Agent Gateway, its network attachment, its regional Model Armor templates, the default regional Agent Registry URI, and agent_registry_services default location. The subnet in networking_config.subnet must reside in this region."
+  type        = string
+  default     = null
+
+  validation {
+    condition = (
+      (var.agent_gateway_region == null || var.agent_gateway_region != "")
+      && (
+        !contains(["eu", "global", "us"], var.location)
+        || contains(
+          lookup({
+            eu     = ["europe-west1"]
+            global = ["europe-west1", "us-central1"]
+            us     = ["us-central1"]
+          }, var.location, []),
+          try(coalesce(var.agent_gateway_region, var.region), "")
+        )
+      )
+    )
+    error_message = "The effective Agent Gateway region (coalesce(var.agent_gateway_region, var.region)) must be non-empty and supported for var.location: 'europe-west1' for 'eu', 'us-central1' for 'us', or 'europe-west1' / 'us-central1' for 'global'."
   }
 }
 
@@ -1171,7 +1206,7 @@ variable "name" {
 }
 
 variable "networking_config" {
-  description = "The networking configuration. Each element is either the id of the resource or the key of the map var.vpc_self_links."
+  description = "The networking configuration. For vpc and subnet, pass full resource IDs or FAST keys such as 'main' (or '$networks:main') and 'main/europe-west1/default' (or '$subnets:main/europe-west1/default') from var.vpc_self_links and var.subnet_self_links."
   type = object({
     subnet = string
     vpc    = string

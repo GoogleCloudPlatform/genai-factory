@@ -25,7 +25,8 @@ Deploys a **Vertex AI Agent Engine (Reasoning Engine)** runtime ([`agent-runtime
 | **Default Name (`var.name`)** | `agent-0` (used for both Reasoning Engine and `FIRESTORE_NATIVE` database) |
 | **Required SA Keys (`1-apps`)** | `service-01/iac-rw` (deployer, with a delegated `projectIamAdmin` limited to the agent roles) |
 | **Agent Identity (`1-apps`)** | `identity_type = "AGENT_IDENTITY"`; the module grants `datastore.user` to the identity; `agent_identity` output is the `principal://` value; runtime-bound tokens off by default (`enable_runtime_bound_token`), models on `model_location = "eu"` |
-| **Host Networking (`0-prereqs`)** | PSC-I `network_attachment` (`ACCEPT_MANUAL`, `ignore_changes = [producer_accept_lists]`), SWP `10.0.0.100:443`, host `aiplatform` SA `compute.networkAdmin`, `service-01/aiplatform` SA `dns.peer` |
+| **Host Networking (`0-prereqs`)** | SWP `10.0.0.100:443`, `service-01/iac-rw` `compute.networkUser`, `service-01/aiplatform` `compute.networkUser` + `dns.peer` |
+| **PSC-I Attachment (`1-apps`)** | `google_compute_network_attachment` (`name = var.name`, `ACCEPT_MANUAL`, `ignore_changes = [producer_accept_lists]`) created in `var.project_id` on `networking_config.subnet` (skipped when `agent_gateway_ids` or `network_attachment_id` is set); `psc_manager` custom role granted to `iac-rw` and `service-01/aiplatform` in `service-01.yaml` |
 
 ## Core Patterns
 
@@ -49,6 +50,8 @@ agent_gateway_ids = {
   egress = "projects/<project-id>/locations/<region>/agentGateways/<gateway-name>"
 }
 ```
+
+When this stage deploys in a different project from `ge-agent-platform`, add this project's numeric project number (`var.number`) to `agent_gateway_config.consumer_project_numbers` in [`ge-agent-platform/1-apps`](../ge-agent-platform/SKILL.md#cross-project-agent-runtime-consumers) so the Vertex AI service agent gets `roles/networkservices.viewer` on the gateway project before `CreateReasoningEngine` runs.
 
 ### Push Code Updates & Query Agent
 

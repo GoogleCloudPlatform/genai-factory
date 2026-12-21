@@ -28,6 +28,10 @@ def before_agent_callback(
   if callback_context.user_content and callback_context.user_content.parts:
     last_user_message = callback_context.user_content.parts[0].text
 
+  # Reset the event on every turn, so that it is only visible to the agent
+  # in the turn where it was received (session state persists across turns).
+  callback_context.state["internal__event_type"] = None
+
   if not last_user_message or not isinstance(last_user_message, str):
     print("No user message found")
     return

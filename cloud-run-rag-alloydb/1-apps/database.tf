@@ -67,12 +67,12 @@ module "psc_endpoint" {
     (var.name) = {
       global_access = true
       region        = var.region
-      subnetwork    = var.networking_config.subnet
+      subnetwork    = local.subnetwork
       target        = module.alloydb.service_attachment
     }
   }
   context = {
-    subnets = var.subnet_self_links
+    subnets = local._subnet_self_links
   }
 }
 
@@ -85,7 +85,7 @@ module "psc_consumer_dns_zone" {
   zone_config = {
     domain = module.alloydb.psc_dns_name
     private = {
-      client_networks = [var.networking_config.vpc]
+      client_networks = [local.vpc]
     }
   }
   recordsets = {
