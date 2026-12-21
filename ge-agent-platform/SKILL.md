@@ -26,7 +26,7 @@ Deploys the **Gemini Enterprise & Agent Platform** blueprint ([`ge-agent-platfor
 | **Projects (`0-prereqs`)** | Service: `gf-geap-0` ([`service-01.yaml`](./0-prereqs/data/projects/service-01.yaml)); Host: `gf-geap-hp-0` ([`host.yaml`](./0-prereqs/data/projects/host.yaml)) |
 | **Locations (`1-apps`)** | `var.location` (`eu`/`us`/`global` for GE apps, connectors, `user-to-ge`/`ge-to-user` templates) vs. `var.region` (`europe-west1` default; `agent_gateway_region` overrides `var.region` for the Agent Gateway, its PSC attachment, its regional Model Armor templates, the default regional Agent Registry URI, and `agent_registry_services` default location) |
 | **Stage 0 Org Policies & Roles** | Disables `disableCustomMcpServerConnector` & `disableAccessPolicyBinding`; custom roles `psc_manager` (for `agentgateway` SA) & `discoveryengineUserBusinessAiCodeOnly` (for Antigravity) |
-| **Service Agent IAM** | `dep` SA: `modelarmor.user`, `modelarmor.calloutUser`, `serviceusage.serviceUsageConsumer`; `discoveryengine` SA: `secretmanager.secretAccessor`/`viewer`; Host `agentgateway` SA: `compute.networkUser`, `dns.peer` |
+| **Service Agent IAM** | `dep` SA: `modelarmor.user`, `modelarmor.calloutUser`, `serviceusage.serviceUsageConsumer`; `discoveryengine` SA: `secretmanager.secretAccessor`/`viewer`; Host `agentgateway` SA: `compute.networkUser`, `dns.peer`, `dns.reader` (plus project-level `compute.networkViewer` when `compute.networkUser` is subnet-scoped, as in FAST) |
 
 ## Core Patterns
 
@@ -85,6 +85,16 @@ agent_registry_services = {
       }
     }
   }
+}
+```
+
+### Cross-Project Agent Runtime Consumers
+
+When an [`agent-runtime`](../agent-runtime/SKILL.md) deployment runs in a different project from this stage, list its numeric project number in `agent_gateway_config.consumer_project_numbers` so `1-apps` grants `roles/networkservices.viewer` to `service-<runtime_project_number>@gcp-sa-aiplatform.iam.gserviceaccount.com` on `var.project_id` (required by `CreateReasoningEngine` to read the gateway, and permitted by `iac-rw`'s delegated IAM condition in `0-prereqs/data/projects/service-01.yaml`):
+
+```hcl
+agent_gateway_config = {
+  consumer_project_numbers = ["123456789012"]
 }
 ```
 

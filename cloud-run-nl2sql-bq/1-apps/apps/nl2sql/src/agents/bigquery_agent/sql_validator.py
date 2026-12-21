@@ -32,6 +32,104 @@ _BLOCKED_FUNCTIONS = frozenset({
     "vector_search",
 })
 
+# BigQuery built-in function namespaces that are safe for a read-only
+# analytics agent (for example NET.IPV4_FROM_INT64, HLL_COUNT.INIT).
+# AI.* and ML.* are intentionally excluded because model/remote functions
+# can accept a connection_id and reach external endpoints.
+_BUILTIN_FUNCTION_NAMESPACES = frozenset({
+    "aead",
+    "hll_count",
+    "keys",
+    "kll_quantiles",
+    "net",
+    "safe",
+})
+
+
+def _name_parts(name: str) -> list[str]:
+  """Splits a possibly backtick-quoted dotted identifier into its parts."""
+  return [
+      part.strip().strip("`")
+      for part in name.split(".")
+      if part.strip().strip("`")
+  ]
+
+
+def _path_parts(node: exp.Expression) -> list[str] | None:
+  """Returns identifier parts for a Dot/Column/Identifier path, else None."""
+  if isinstance(node, exp.Identifier):
+    return _name_parts(node.name)
+  if isinstance(node, exp.Column):
+    return _path_parts(node.this)
+  if isinstance(node, exp.Dot):
+    left = _path_parts(node.this)
+    right = _path_parts(node.expression)
+    if left is None or right is None:
+      return None
+    return left + right
+  return None
+
+
+def _function_name(func: exp.Func) -> str:
+  if isinstance(func, exp.Anonymous):
+    return func.name
+  return func.sql_name()
+
+
+def _validate_routine_parts(
+    parts: list[str],
+    allowed_project: str,
+    allowed_dataset: str,
+) -> str | None:
+  """Rejects routines outside the allowed project.dataset and blocked names."""
+  if not parts:
+    return None
+  full_name = ".".join(parts)
+  lower_parts = [part.lower() for part in parts]
+  full_lower = ".".join(lower_parts)
+
+  if len(parts) == 1:
+    if full_lower in _BLOCKED_FUNCTIONS:
+      return f"Function '{full_name}' is not allowed."
+    return None
+
+  if len(parts) == 2:
+    if full_lower in _BLOCKED_FUNCTIONS:
+      return f"Function '{full_name}' is not allowed."
+    if lower_parts[0] in _BUILTIN_FUNCTION_NAMESPACES:
+      return None
+    return (f"Routine '{full_name}' is not allowed. Qualify it with "
+            f"`{allowed_project}.{allowed_dataset}.<routine>`.")
+
+  if len(parts) == 3:
+    project_id, dataset_id, routine_name = parts
+    if (project_id != allowed_project or dataset_id != allowed_dataset or
+        not routine_name):
+      return (f"Routine '{full_name}' is not allowed. Queries may only call "
+              f"routines in `{allowed_project}.{allowed_dataset}`.")
+    return None
+
+  return (f"Routine '{full_name}' is not allowed. Use "
+          f"`{allowed_project}.{allowed_dataset}.<routine>`.")
+
+
+def _validate_dot_routine(
+    node: exp.Dot,
+    allowed_project: str,
+    allowed_dataset: str,
+) -> str | None:
+  """Validates qualified routine calls represented as Dot(Func(...))."""
+  if not isinstance(node.expression, exp.Func):
+    return None
+  left_parts = _path_parts(node.this)
+  if left_parts is None:
+    return (f"Qualified routine expression "
+            f"'{node.sql(dialect='bigquery')}' is not allowed. Use "
+            f"`{allowed_project}.{allowed_dataset}.<routine>`.")
+  func_name = _function_name(node.expression)
+  return _validate_routine_parts(left_parts + _name_parts(func_name),
+                                 allowed_project, allowed_dataset)
+
 
 def validate_sql_query(
     sql: str,
@@ -70,9 +168,21 @@ def validate_sql_query(
   if any(stmt.find_all(exp.Command, exp.DDL, exp.DML)):
     return "DDL, DML, and administrative SQL commands are not allowed."
 
+  for func in stmt.find_all(exp.Func):
+    func_name = _function_name(func)
+    if func_name.lower() in _BLOCKED_FUNCTIONS:
+      return f"Function '{func_name}' is not allowed."
+
   for func in stmt.find_all(exp.Anonymous):
-    if func.name.lower() in _BLOCKED_FUNCTIONS:
-      return f"Function '{func.name}' is not allowed."
+    error = _validate_routine_parts(_name_parts(func.name), allowed_project,
+                                    allowed_dataset)
+    if error:
+      return error
+
+  for dot in stmt.find_all(exp.Dot):
+    error = _validate_dot_routine(dot, allowed_project, allowed_dataset)
+    if error:
+      return error
 
   cte_names = {cte.alias_or_name.lower() for cte in stmt.find_all(exp.CTE)}
   tables = list(stmt.find_all(exp.Table))
