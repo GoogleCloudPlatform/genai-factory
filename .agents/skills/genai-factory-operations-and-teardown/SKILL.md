@@ -1,16 +1,17 @@
 ---
 name: genai-factory-operations-and-teardown
-description: Use when troubleshooting 403 serviceusage.services.use errors during gcloud service account impersonation, debugging *.rep.googleapis.com private VPC timeouts, resolving resourceInUseByAnotherResource (serverless-ipv4-cloudrun-*) errors during terraform destroy, or cleaning up Stage 0 generated files in genai-factory.
+description: Use when troubleshooting 0-prereqs orgpolicy.googleapis.com SERVICE_DISABLED (projects/764086051850) ADC quota project errors, 403 iam.serviceAccounts.getAccessToken propagation errors, 403 serviceusage.services.use errors during gcloud service account impersonation, *.rep.googleapis.com private VPC timeouts, resourceInUseByAnotherResource (serverless-ipv4-cloudrun-*) teardown errors, or cleaning up Stage 0 generated files in genai-factory.
 ---
 
 # GenAI Factory Operations, Troubleshooting & Teardown
 
 ## Overview
 
-Resolves the four most common cross-factory operational and teardown failures across all `genai-factory` blueprints: `gcloud` impersonation quota project rejections, `*.rep.googleapis.com` VPC blackholes, Serverless VPC IP reservation teardown locks, and leftover generated Stage 0 files.
+Resolves the six most common cross-factory operational and teardown failures across all `genai-factory` blueprints: Stage 0 ADC quota project (`orgpolicy.googleapis.com`) errors, Stage 0 → Stage 1 `iac-rw` IAM propagation delays, `gcloud` impersonation quota project rejections, `*.rep.googleapis.com` VPC blackholes, Serverless VPC IP reservation teardown locks, and leftover generated Stage 0 files.
 
 ## When to Use
 
+- Hitting `orgpolicy.googleapis.com` `SERVICE_DISABLED` (`projects/764086051850`) in `0-prereqs` or transient `403 iam.serviceAccounts.getAccessToken` errors at the start of `1-apps`.
 - Running `gcloud`, `bq`, or `uv` commands from `terraform output -raw commands` with `--impersonate-service-account`.
 - Debugging timeouts or TLS certificate errors from private Cloud Run / Agent Engine workloads.
 - Running `terraform destroy` on `1-apps` and `0-prereqs`.
@@ -19,6 +20,8 @@ Resolves the four most common cross-factory operational and teardown failures ac
 
 | Error / Symptom | Root Cause | Immediate Fix |
 | :--- | :--- | :--- |
+| `orgpolicy.googleapis.com` `SERVICE_DISABLED` on `projects/764086051850` in `0-prereqs` | Local ADC lacks a `quota_project_id` | Set `gcloud auth application-default set-quota-project <project>`, or finish `org_policies` once `service-01` exists using `GOOGLE_BILLING_PROJECT=<service-01-id> USER_PROJECT_OVERRIDE=true` |
+| `403 Permission 'iam.serviceAccounts.getAccessToken' denied` on `1-apps` `init` | New `ServiceAccountTokenCreator` binding on `iac-rw` is still propagating | Wait ~60s (up to 1–2 min) after `0-prereqs` apply and retry `1-apps` |
 | `403 Permission 'serviceusage.services.use' denied` on `gcloud` | Local `gcloud` config has `billing/quota_project` set to another project | `export CLOUDSDK_BILLING_QUOTA_PROJECT="<service-project-id>"` |
 | Timeout or TLS mismatch on `aiplatform.<eu\|us>.rep.googleapis.com` or `modelarmor.<region>.rep.googleapis.com` | `private.googleapis.com` (`199.36.153.8/30`) does not route `*.rep.googleapis.com` | Provision `google_network_connectivity_regional_endpoint` + Cloud DNS response policy rule for the `.rep.googleapis.com` FQDN |
 | `resourceInUseByAnotherResource` (`serverless-ipv4-cloudrun-*`) in `0-prereqs` `terraform destroy` | Cloud Run Direct VPC Egress retains its `/28` subnet reservation for 5–15 minutes after `1-apps` destroy | Wait 5–15 minutes or destroy the service project (`module.projects`) before detaching the Shared VPC subnet |
@@ -26,7 +29,19 @@ Resolves the four most common cross-factory operational and teardown failures ac
 
 ## Core Patterns
 
-### 1. Fix `gcloud` Impersonation Quota Project (`403 serviceusage.services.use`)
+### 1. Fix `0-prereqs` ADC Quota Project (`orgpolicy.googleapis.com`)
+
+Set an existing quota project on ADC before running `0-prereqs` (`gcloud auth application-default set-quota-project <existing-project>`). If `0-prereqs` already created `service-01` and failed on `google_org_policy_policy` with `projects/764086051850 SERVICE_DISABLED`, finish Stage 0 using the new service project as the billing/quota project:
+
+```shell
+GOOGLE_BILLING_PROJECT="<service-01-id>" USER_PROJECT_OVERRIDE=true \
+  terraform apply -var="enable_iac_sa_impersonation=false" -auto-approve
+terraform apply -target='google_service_account_iam_member.me_sa_token_creator[0]' -refresh=false -auto-approve
+```
+
+*(Wait ~60s before running `1-apps` so the `ServiceAccountTokenCreator` binding on `iac-rw` propagates.)*
+
+### 2. Fix `gcloud` Impersonation Quota Project (`403 serviceusage.services.use`)
 
 Before running commands from `terraform output -raw commands`:
 
@@ -36,7 +51,7 @@ export CLOUDSDK_BILLING_QUOTA_PROJECT="<your-service-project-id>"
 gcloud config unset billing/quota_project
 ```
 
-### 2. Clean Two-Stage Teardown Sequence
+### 3. Clean Two-Stage Teardown Sequence
 
 Always set `enable_deletion_protection = false` in `1-apps/terraform.tfvars` and apply it **before** running `terraform destroy`:
 
