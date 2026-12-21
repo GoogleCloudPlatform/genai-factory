@@ -14,7 +14,7 @@ curl -X POST https://YOUR_DOMAIN/predict \
 ## Environment variables
 
 - `PROJECT_ID`: the project ID where the Vertex AI Private Endpoint is deployed.
-- `REGION`: the GCP region (defaults to `europe-west1`).
+- `REGION`: the GCP region (defaults to `europe-west4`).
 - `ENDPOINT_ID`: the Vertex AI Private Endpoint ID.
 - `ENDPOINT_IP_ADDRESS`: the Private Service Connect consumer IP address targeting the endpoint's service attachment.
 - `MODEL_ARMOR_TEMPLATE`: the Model Armor template resource name for prompt and response sanitization. When unset, prompts and responses are blocked.
