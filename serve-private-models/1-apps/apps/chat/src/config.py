@@ -25,3 +25,5 @@ TOP_K = int(os.environ.get("TOP_K", "32"))
 CANDIDATE_COUNT = int(os.environ.get("CANDIDATE_COUNT", "1"))
 MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "1024"))
 MODEL_ARMOR_TEMPLATE = os.environ.get("MODEL_ARMOR_TEMPLATE")
+ALLOW_UNPROTECTED_MODEL_ARMOR = (os.environ.get(
+    "ALLOW_UNPROTECTED_MODEL_ARMOR", "false").strip().lower() == "true")
