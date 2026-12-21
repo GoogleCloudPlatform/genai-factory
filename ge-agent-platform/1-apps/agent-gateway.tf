@@ -113,3 +113,15 @@ module "agent_gateway_egress" {
   )
   access_policies = local.access_policies
 }
+
+# Grant each consumer runtime project's Vertex AI service agent read access to
+# Agent Gateways in this project so cross-project CreateReasoningEngine calls
+# can inspect and attach to the gateway.
+resource "google_project_iam_member" "agw_consumer_viewer" {
+  for_each = toset(
+    coalesce(var.agent_gateway_config.consumer_project_numbers, [])
+  )
+  project = var.project_id
+  role    = "roles/networkservices.viewer"
+  member  = "serviceAccount:service-${each.value}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+}

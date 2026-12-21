@@ -22,7 +22,7 @@ The deployment includes:
 
 ## Govern the agent traffic with Agent Gateway
 
-An Agent Runtime can send its traffic through an [Agent Gateway](https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern/gateways/agent-gateway-overview), which resolves destinations against Agent Registry and authorizes every call. Deploy the gateways with the [ge-agent-platform](../ge-agent-platform/README.md) factory, then pass their ids to `var.agent_gateway_ids` in [1-apps](1-apps/README.md).
+An Agent Runtime can send its traffic through an [Agent Gateway](https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern/gateways/agent-gateway-overview), which resolves destinations against Agent Registry and authorizes every call. Deploy the gateways with the [ge-agent-platform](../ge-agent-platform/README.md) factory, then pass their ids to `var.agent_gateway_ids` in [1-apps](1-apps/README.md). If `agent-runtime` runs in a different project from `ge-agent-platform`, add the `agent-runtime` project number to `var.agent_gateway_config.consumer_project_numbers` in `ge-agent-platform/1-apps` so the Vertex AI service agent can inspect the gateway during deployment.
 
 ## Source code deployment
 
