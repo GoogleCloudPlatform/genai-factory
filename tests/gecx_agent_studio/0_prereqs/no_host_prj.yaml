@@ -1,3 +1,4 @@
+---
 # Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,12 +19,12 @@ values:
     role: roles/iam.serviceAccountTokenCreator
     service_account_id: projects/your-prefix-gf-gecx-as-0/serviceAccounts/iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
   local_file.providers:
-    content_base64: null
+    content_base64:
     directory_permission: '0777'
     file_permission: '0644'
     filename: ../1-apps/providers.tf
-    sensitive_content: null
-    source: null
+    sensitive_content:
+    source:
   local_file.tfvars:
     content: "/**\n * Copyright 2026 Google LLC\n *\n * Licensed under the Apache\
       \ License, Version 2.0 (the \"License\");\n * you may not use this file except\
@@ -34,95 +35,114 @@ values:
       \ CONDITIONS OF ANY KIND, either express or implied.\n * See the License for\
       \ the specific language governing permissions and\n * limitations under the\
       \ License.\n */\n\nenable_deletion_protection = true\n\nnetworking_config =\
-      \ {\n  host_project_number = \"\"\n  subnet              = \"projects/host-prj/regions/europe-west1/subnetworks/sub-0\"\
+      \ {\n  host_project_number = 123456789012\n  subnet              = \"projects/host-prj/regions/europe-west1/subnetworks/sub-0\"\
       \n  vpc                 = \"projects/host-prj/global/networks/net-0\"\n}\n\n\
       prefix = \"your-prefix\"\n\nproject_id = \"your-prefix-gf-gecx-as-0\"\n\nregion\
       \ = \"europe-west1\"\n\nservice_account_emails = {\n  \"service-01/gecx-as-0\"\
       \ = \"gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com\"\n  \"service-01/iac-rw\"\
       \ = \"iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com\"\n}\n"
-    content_base64: null
+    content_base64:
     directory_permission: '0777'
     file_permission: '0644'
     filename: ../1-apps/terraform.auto.tfvars
-    sensitive_content: null
-    source: null
+    sensitive_content:
+    source:
   module.projects.module.buckets["service-01/iac-state"].google_storage_bucket.bucket[0]:
     autoclass: []
     cors: []
     custom_placement_config: []
-    default_event_based_hold: null
+    default_event_based_hold:
     deletion_policy: DELETE
     effective_labels:
       goog-terraform-provisioned: 'true'
-    enable_object_retention: null
+    enable_object_retention:
     encryption: []
     force_destroy: false
     hierarchical_namespace: []
     ip_filter: []
-    labels: null
+    labels:
     lifecycle_rule: []
     location: EUROPE-WEST1
     logging: []
     name: your-prefix-gf-gecx-as-0-iac-state
     project: your-prefix-gf-gecx-as-0
-    requester_pays: null
+    public_access_prevention: enforced
+    requester_pays:
     retention_policy: []
     storage_class: STANDARD
     terraform_labels:
       goog-terraform-provisioned: 'true'
-    timeouts: null
+    timeouts:
     uniform_bucket_level_access: true
     versioning:
-    - enabled: false
+      - enabled: true
   ? module.projects.module.buckets["service-01/iac-state"].google_storage_bucket_iam_binding.authoritative["roles/storage.objectAdmin"]
   : bucket: your-prefix-gf-gecx-as-0-iac-state
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     role: roles/storage.objectAdmin
-    timeouts: null
-  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/artifactregistry.writer"]
-  : condition: []
+    timeouts:
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/bigquery.dataOwner"]:
+    condition: []
     members:
-    - serviceAccount:gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
-    role: roles/artifactregistry.writer
+    role: roles/bigquery.dataOwner
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/certificatemanager.owner"]
   : condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/certificatemanager.owner
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/ces.admin"]:
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/ces.admin
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/compute.loadBalancerAdmin"]
   : condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/compute.loadBalancerAdmin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/discoveryengine.admin"]:
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/discoveryengine.admin
+  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/dlp.deidentifyTemplatesEditor"]
+  : condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+    project: your-prefix-gf-gecx-as-0
+    role: roles/dlp.deidentifyTemplatesEditor
+  ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/dlp.inspectTemplatesEditor"]
+  : condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+    project: your-prefix-gf-gecx-as-0
+    role: roles/dlp.inspectTemplatesEditor
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/dns.admin"]:
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/dns.admin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/logging.logWriter"]:
     condition: []
     members:
-    - serviceAccount:gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/logging.logWriter
+  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/privateca.admin"]:
+    condition: []
+    members:
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+    project: your-prefix-gf-gecx-as-0
+    role: roles/privateca.admin
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/privateca.certificateRequester"]
   : condition: []
     project: your-prefix-gf-gecx-as-0
@@ -130,13 +150,13 @@ values:
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/run.admin"]:
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/run.admin
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/servicedirectory.admin"]:
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/servicedirectory.admin
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/servicedirectory.viewer"]
@@ -146,21 +166,17 @@ values:
   ? module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/serviceusage.serviceUsageConsumer"]
   : condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/serviceusage.serviceUsageConsumer
   module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/storage.admin"]:
     condition: []
     members:
-    - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+      - serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
     role: roles/storage.admin
-  module.projects.module.projects-iam["service-01"].google_project_iam_binding.authoritative["roles/storage.objectViewer"]:
-    condition: []
-    members:
-    - serviceAccount:gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
+  module.projects.module.projects["service-01"].data.google_bigquery_default_service_account.bq_sa[0]:
     project: your-prefix-gf-gecx-as-0
-    role: roles/storage.objectViewer
   module.projects.module.projects["service-01"].data.google_logging_project_settings.logging_sa[0]:
     project: your-prefix-gf-gecx-as-0
   module.projects.module.projects["service-01"].google_project.project[0]:
@@ -169,15 +185,15 @@ values:
     deletion_policy: DELETE
     effective_labels:
       goog-terraform-provisioned: 'true'
-    folder_id: null
-    labels: null
+    folder_id:
+    labels:
     name: your-prefix-gf-gecx-as-0
     org_id: '1122334455'
     project_id: your-prefix-gf-gecx-as-0
-    tags: null
+    tags:
     terraform_labels:
       goog-terraform-provisioned: 'true'
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["artifactregistry"]:
     condition: []
     project: your-prefix-gf-gecx-as-0
@@ -206,6 +222,10 @@ values:
     condition: []
     project: your-prefix-gf-gecx-as-0
     role: roles/discoveryengine.serviceAgent
+  module.projects.module.projects["service-01"].google_project_iam_member.service_agents["dlp-api"]:
+    condition: []
+    project: your-prefix-gf-gecx-as-0
+    role: roles/dlp.serviceAgent
   module.projects.module.projects["service-01"].google_project_iam_member.service_agents["dns"]:
     condition: []
     project: your-prefix-gf-gecx-as-0
@@ -224,157 +244,184 @@ values:
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: artifactregistry.googleapis.com
-    timeouts: null
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["bigquery.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-gecx-as-0
+    service: bigquery.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["certificatemanager.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: certificatemanager.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["ces.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: ces.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["cloudbuild.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: cloudbuild.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["compute.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: compute.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["discoveryengine.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: discoveryengine.googleapis.com
-    timeouts: null
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["dlp.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-gecx-as-0
+    service: dlp.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["dns.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: dns.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["logging.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: logging.googleapis.com
-    timeouts: null
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service.project_services["privateca.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: your-prefix-gf-gecx-as-0
+    service: privateca.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["run.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: run.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service.project_services["servicedirectory.googleapis.com"]:
     deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: your-prefix-gf-gecx-as-0
     service: servicedirectory.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["artifactregistry.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: artifactregistry.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["certificatemanager.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: certificatemanager.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["ces.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: ces.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["discoveryengine.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: discoveryengine.googleapis.com
-    timeouts: null
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service_identity.default["dlp.googleapis.com"]:
+    project: your-prefix-gf-gecx-as-0
+    service: dlp.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["dns.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: dns.googleapis.com
-    timeouts: null
+    timeouts:
+  module.projects.module.projects["service-01"].google_project_service_identity.default["privateca.googleapis.com"]:
+    project: your-prefix-gf-gecx-as-0
+    service: privateca.googleapis.com
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["run.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: run.googleapis.com
-    timeouts: null
+    timeouts:
   module.projects.module.projects["service-01"].google_project_service_identity.default["servicedirectory.googleapis.com"]:
     project: your-prefix-gf-gecx-as-0
     service: servicedirectory.googleapis.com
-    timeouts: null
+    timeouts:
   ? module.projects.module.service-accounts-iam["service-01/iac-rw"].google_service_account_iam_member.additive["$service_account_ids:_self_/gecx-as-0-roles/iam.serviceAccountUser"]
   : condition: []
     role: roles/iam.serviceAccountUser
     service_account_id: projects/your-prefix-gf-gecx-as-0/serviceAccounts/gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
-  ? module.projects.module.service-accounts-iam["service-01/iac-rw"].google_service_account_iam_member.bindings["cloud-run-token-creator"]
-  : condition: []
-    role: roles/iam.serviceAccountTokenCreator
   module.projects.module.service-accounts["service-01/gecx-as-0"].google_service_account.service_account[0]:
     account_id: gecx-as-0
-    create_ignore_already_exists: null
+    create_ignore_already_exists:
     deletion_policy: DELETE
-    description: null
+    description:
     disabled: false
     display_name: Terraform-managed.
     email: gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     member: serviceAccount:gecx-as-0@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
-    timeouts: null
+    timeouts:
   module.projects.module.service-accounts["service-01/iac-rw"].google_service_account.service_account[0]:
     account_id: iac-rw
-    create_ignore_already_exists: null
+    create_ignore_already_exists:
     deletion_policy: DELETE
-    description: null
+    description:
     disabled: false
     display_name: Terraform-managed.
     email: iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     member: serviceAccount:iac-rw@your-prefix-gf-gecx-as-0.iam.gserviceaccount.com
     project: your-prefix-gf-gecx-as-0
-    timeouts: null
+    timeouts:
   module.projects.terraform_data.defaults_preconditions:
-    input: null
-    output: null
-    triggers_replace: null
+    input:
+    output:
+    triggers_replace:
   module.projects.terraform_data.project_preconditions:
-    input: null
-    output: null
-    triggers_replace: null
+    input:
+    output:
+    triggers_replace:
 
 counts:
+  google_bigquery_default_service_account: 1
   google_logging_project_settings: 1
   google_project: 1
-  google_project_iam_binding: 14
-  google_project_iam_member: 10
-  google_project_service: 10
-  google_project_service_identity: 7
+  google_project_iam_binding: 16
+  google_project_iam_member: 11
+  google_project_service: 13
+  google_project_service_identity: 9
   google_service_account: 2
-  google_service_account_iam_member: 3
+  google_service_account_iam_member: 2
   google_storage_bucket: 1
   google_storage_bucket_iam_binding: 1
   local_file: 2
   modules: 7
-  resources: 54
+  resources: 62
   terraform_data: 2
 
 outputs:
   buckets:
     service-01/iac-state: your-prefix-gf-gecx-as-0-iac-state
   networking_config:
-    host_project_number: null
+    host_project_number: 123456789012
     subnet: projects/host-prj/regions/europe-west1/subnetworks/sub-0
     vpc: projects/host-prj/global/networks/net-0
   prefix: your-prefix

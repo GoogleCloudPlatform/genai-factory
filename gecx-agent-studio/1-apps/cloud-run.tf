@@ -12,7 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+locals {
+  run_hostname = "run.${var.cloud_run_config.cert_common_name}"
+}
+
+# The CX Agent Studio service agent can invoke Cloud Run services in the
+# same project without additional grants. If you host tool backends in a
+# different project, grant roles/run.invoker to
+# service-<project number>@gcp-sa-ces.iam.gserviceaccount.com.
 module "cloud-run" {
+  count               = var.cloud_run_config.enable ? 1 : 0
   source              = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/cloud-run-v2?ref=v61.0.0"
   type                = "SERVICE"
   project_id          = var.project_id
@@ -23,7 +32,7 @@ module "cloud-run" {
   managed_revision    = true
   service_account_config = {
     create = false
-    email  = var.service_account_emails["service-01/gecx-as-0"]
+    email  = local.service_account_emails["service-01/gecx-as-0"]
   }
   iam = {
     "roles/run.invoker" = var.cloud_run_config.service_invokers
@@ -40,8 +49,8 @@ module "cloud-run" {
   }
   service_config = {
     custom_audiences = [
-      "https://run.${var.cloud_run_config.cert_common_name}",
-      "https://run.${var.cloud_run_config.cert_common_name}/*"
+      "https://${local.run_hostname}",
+      "https://${local.run_hostname}/*"
     ]
     gen2_execution_environment = true
     ingress                    = var.cloud_run_config.ingress
@@ -55,4 +64,10 @@ module "cloud-run" {
     networks       = var.vpc_self_links
     subnets        = local._subnet_self_links
   }
+}
+
+# Upgrade path for deployments created before the sample became optional.
+moved {
+  from = module.cloud-run
+  to   = module.cloud-run[0]
 }

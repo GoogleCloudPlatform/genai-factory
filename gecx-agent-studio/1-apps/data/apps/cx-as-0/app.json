@@ -12,11 +12,6 @@
     "Safety Guardrail Default",
     "Prompt Guardrail Default"
   ],
-  "loggingSettings": {
-    "cloudLoggingSettings": {
-      "enableCloudLogging": true
-    }
-  },
   "variableDeclarations": [
     {
       "name": "internal__event_type",

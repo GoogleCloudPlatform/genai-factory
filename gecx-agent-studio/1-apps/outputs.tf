@@ -57,12 +57,12 @@ locals {
         }
       }
     ]...),
-    {
-      "run_example_com" = {
-        allowed_ca_certs  = [filebase64("data/cloud-run/cert.der")]
+    local.run_namespace == null ? {} : {
+      (replace("run_${local.run_namespace}", "/[^a-zA-Z0-9]+/", "_")) = {
+        allowed_ca_certs  = [local.run_ca_cert_der_b64]
         openapi_spec      = "data/cloud-run/openapi-spec.yaml"
-        service_directory = module.service_directory["example-com"].service_id["run"]
-        uri               = "${module.service_directory["example-com"].services["run"].service_id}.${var.cloud_run_config.cert_common_name}"
+        service_directory = module.service_directory[local.run_namespace].service_id["run"]
+        uri               = local.run_hostname
       }
     }
   )
@@ -75,6 +75,15 @@ output "apps" {
       console_url = "https://ces.cloud.google.com/${local.app_names[k]}"
       name        = local.app_names[k]
     }
+  }
+}
+
+output "buckets" {
+  description = "The GCS buckets."
+  value = {
+    audio = try(module.audio-bucket[0].name, null)
+    build = module.build-bucket.name
+    kb    = module.kb-bucket.name
   }
 }
 
@@ -94,11 +103,25 @@ output "commands" {
         kit_url  = "gs://${module.build-bucket.name}/kits/${k}"
       }
     }
-    bucket_url_build        = module.build-bucket.url
+    bucket_url_kb           = module.kb-bucket.url
     iac_sa_email            = local.service_account_emails["service-01/iac-rw"]
     project_id              = var.project_id
     region_discovery_engine = var.region_discovery_engine
   })
+}
+
+output "data_governance" {
+  description = "The security and compliance settings enforced on the apps."
+  value = {
+    bigquery_export = merge(local.bigquery_export, {
+      retention_days = local._dg.bigquery_export.retention_days
+      tables = {
+        for k, v in google_bigquery_table.conversations : k => v.table_id
+      }
+    })
+    redaction = local.redaction
+    retention = local.retention_window
+  }
 }
 
 output "datastores" {

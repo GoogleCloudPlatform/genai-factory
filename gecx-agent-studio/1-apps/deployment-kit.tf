@@ -15,12 +15,56 @@
 # Deployment kits: environment-specific inputs needed to deploy each app
 # with the CXAS SCRAPI cxas CLI. They are published to the build bucket so
 # CI/CD pipelines can deploy apps without reading Terraform state.
-# - environment.json: values CX Agent Studio substitutes for $env_var
-#   placeholders at import time (data stores, toolsets).
+# - environment.json: environment-specific values applied at import time
+#   (data stores, toolsets, and Terraform-owned loggingSettings merged into
+#   app.json before cxas lint and cxas push).
 # - overlay/: platform-owned toolsets (private connectivity and TLS trust),
 #   copied over the agent export before deploying.
 
 locals {
+  _kit_env_logging_common = merge(
+    {
+      redactionConfig = local.redaction.enabled ? merge(
+        {
+          enableRedaction = true
+        },
+        local.redaction.deidentify_template == null ? {} : {
+          deidentifyTemplate = local.redaction.deidentify_template
+        },
+        local.redaction.inspect_template == null ? {} : {
+          inspectTemplate = local.redaction.inspect_template
+        }
+        ) : {
+        enableRedaction = false
+      }
+      bigqueryExportSettings = local.bigquery_export.enabled ? merge(
+        {
+          enabled = true
+          project = local.bigquery_export.project
+        },
+        local.bigquery_export.dataset == null ? {} : {
+          dataset = local.bigquery_export.dataset
+        }
+        ) : {
+        enabled = false
+      }
+    },
+    local._dg.llm_metrics_opted_out ? {
+      metricAnalysisSettings = {
+        llmMetricsOptedOut = true
+      }
+    } : {},
+    local.audio_recording.gcs_bucket == null ? {} : {
+      audioRecordingConfig = merge(
+        {
+          gcsBucket = local.audio_recording.gcs_bucket
+        },
+        local.audio_recording.gcs_path_prefix == null ? {} : {
+          gcsPathPrefix = local.audio_recording.gcs_path_prefix
+        }
+      )
+    }
+  )
   # Platform-owned toolset files, in the agent export format.
   _kit_toolset_files = merge(
     {
@@ -63,6 +107,21 @@ locals {
     for app, config in var.agents_configs : app => merge(
       {
         "environment.json" = jsonencode({
+          app = {
+            loggingSettings = merge(local._kit_env_logging_common, {
+              cloudLoggingSettings = {
+                enableCloudLogging = config.enable_cloud_logging
+              }
+              conversationLoggingSettings = merge(
+                {
+                  disableConversationLogging = !config.enable_conversation_logging
+                },
+                local.retention_window == null ? {} : {
+                  retentionWindow = local.retention_window
+                }
+              )
+            })
+          }
           tools = {
             for tool, data_store in local.app_data_store_tools[app] : tool => {
               dataStoreTool = {

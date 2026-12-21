@@ -30,22 +30,28 @@ services:
   # Needed for LBs creation
   - certificatemanager.googleapis.com
   - compute.googleapis.com
+  # Needed to issue the internal LB certificate (no private keys in code/state)
+  - privateca.googleapis.com
   # Needed if you define private endpoints to be reached via Service Directory
   - servicedirectory.googleapis.com
+  # Needed for PII redaction of conversation logs (DLP templates)
+  - dlp.googleapis.com
+  # Needed for the conversation history export to BigQuery
+  - bigquery.googleapis.com
 
 buckets:
   iac-state:
+    # Allow recovering from accidental state corruption or deletion
+    versioning: true
+    public_access_prevention: enforced
+    uniform_bucket_level_access: true
     iam:
       roles/storage.objectAdmin:
         - $iam_principals:service_accounts/_self_/iac-rw
 
 service_accounts:
-  # Automation SAs
+  # Automation SA: runs 1-apps (Terraform) and deploys agents and data
   iac-rw:
-    iam_bindings_additive:
-      cloud-run-token-creator:
-        member: $iam_principals:service_agents/_self_/cloudrun
-        role: roles/iam.serviceAccountTokenCreator
     iam_sa_roles:
       $service_account_ids:_self_/gecx-as-0:
         - roles/iam.serviceAccountUser
@@ -66,14 +72,19 @@ iam_by_principals:
     # Needed for LBs
     - roles/certificatemanager.owner
     - roles/compute.loadBalancerAdmin
+    # Needed to create the CA issuing the internal LB certificate
+    - roles/privateca.admin
     # Needed if you define private endpoints to be reached
     # via Service Directory
     - roles/servicedirectory.admin
-  # The following role assignments are used only if Cloud Run is created
+    # Needed to create DLP templates used for PII redaction
+    - roles/dlp.deidentifyTemplatesEditor
+    - roles/dlp.inspectTemplatesEditor
+    # Needed to create the BigQuery dataset for conversation exports
+    - roles/bigquery.dataOwner
+  # The Cloud Run runtime SA only needs to write logs
   $iam_principals:service_accounts/_self_/gecx-as-0:
     - roles/logging.logWriter
-    - roles/storage.objectViewer
-    - roles/artifactregistry.writer
   $iam_principals:service_agents/_self_/certificatemanager:
     - roles/privateca.certificateRequester
   $iam_principals:service_agents/_self_/ces:

@@ -14,6 +14,42 @@
 # limitations under the License.
 
 values:
+  google_bigquery_table.conversations["cx-as-0"]:
+    biglake_configuration: []
+    clustering:
+    dataset_id: cx_as_0_conversations
+    deletion_policy: DELETE
+    deletion_protection: true
+    description: Conversation history of the cx-as-0 CX Agent Studio app, one row
+      per turn. Written by CX Agent Studio.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_configuration: []
+    external_catalog_table_options: []
+    external_data_configuration: []
+    friendly_name:
+    ignore_auto_generated_schema: false
+    ignore_schema_changes:
+    labels:
+    materialized_view: []
+    project: your-project
+    range_partitioning: []
+    require_partition_filter:
+    resource_tags:
+    schema: '[{"mode":"REQUIRED","name":"project_id","type":"STRING"},{"mode":"NULLABLE","name":"location","type":"STRING"},{"mode":"NULLABLE","name":"app_id","type":"STRING"},{"mode":"NULLABLE","name":"app_version_id","type":"STRING"},{"mode":"NULLABLE","name":"deployment_id","type":"STRING"},{"mode":"NULLABLE","name":"study_id","type":"STRING"},{"mode":"NULLABLE","name":"study_arm_id","type":"STRING"},{"mode":"REQUIRED","name":"conversation_id","type":"STRING"},{"mode":"REQUIRED","name":"turn_index","type":"INTEGER"},{"mode":"REQUIRED","name":"create_time","type":"TIMESTAMP"},{"fields":[{"mode":"NULLABLE","name":"role","type":"STRING"},{"mode":"NULLABLE","name":"event_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"chunks","type":"JSON"}],"mode":"REPEATED","name":"messages","type":"RECORD"},{"fields":[{"mode":"NULLABLE","name":"name","type":"STRING"},{"mode":"NULLABLE","name":"start_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"end_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"attributes","type":"JSON"},{"mode":"NULLABLE","name":"child_spans","type":"JSON"}],"mode":"REPEATED","name":"root_spans","type":"RECORD"}]'
+    schema_foreign_type_info: []
+    table_constraints: []
+    table_id: cx-as-0
+    table_metadata_view:
+    table_replication_info: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    time_partitioning:
+      - expiration_ms: 2592000000
+        field: create_time
+        require_partition_filter:
+        type: DAY
+    view: []
   google_ces_app.gecx_as_app["cx-as-0"]:
     app_id: cx-as-0
     audio_processing_config:
@@ -25,12 +61,12 @@ values:
           - instruction: ''
             language_code: en-US
             model: ''
-            speaking_rate: 0
+            speaking_rate:
             voice: ''
     client_certificate_settings: []
     data_store_settings: []
     default_channel_profile: []
-    deletion_policy: DELETE
+    deletion_policy: PREVENT
     description: A sample Gemini Enterprise for CX application.
     display_name: cx-as-0
     error_handling_settings: []
@@ -43,16 +79,22 @@ values:
         fallback_action:
         supported_language_codes: []
     location: eu
-    locked:
+    locked: false
     logging_settings:
       - audio_recording_config: []
-        bigquery_export_settings: []
+        bigquery_export_settings:
+          - dataset: cx_as_0_conversations
+            enabled: true
+            project: your-project
         cloud_logging_settings:
           - enable_cloud_logging: true
         conversation_logging_settings:
           - disable_conversation_logging: false
         metric_analysis_settings: []
-        redaction_config: []
+        redaction_config:
+          - deidentify_template: projects/your-project/locations/europe/deidentifyTemplates/cx-as-0-deidentify
+            enable_redaction: true
+            inspect_template: projects/your-project/locations/europe/inspectTemplates/cx-as-0-inspect
         required_recording_consent:
     metadata:
     model_settings: []
@@ -65,6 +107,87 @@ values:
     tool_execution_mode: PARALLEL
     variable_declarations: []
     vpc_sc_settings: []
+  google_ces_security_settings.default[0]:
+    endpoint_control_policy:
+      - allowed_origins: []
+        enforcement_scope: ALWAYS
+    location: eu
+    project: your-project
+    timeouts:
+  google_data_loss_prevention_deidentify_template.default[0]:
+    deidentify_config:
+      - image_transformations: []
+        info_type_transformations:
+          - transformations:
+              - info_types: []
+                primitive_transformation:
+                  - bucketing_config: []
+                    character_mask_config: []
+                    crypto_deterministic_config: []
+                    crypto_hash_config: []
+                    crypto_replace_ffx_fpe_config: []
+                    date_shift_config: []
+                    fixed_size_bucketing_config: []
+                    redact_config: []
+                    replace_config: []
+                    replace_dictionary_config: []
+                    replace_with_info_type_config: true
+                    time_part_config: []
+        record_transformations: []
+        transformation_error_handling: []
+    description: Replaces sensitive data in CX Agent Studio conversations with its
+      info type.
+    display_name: cx-as-0 conversations de-identification
+    parent: projects/your-project/locations/europe
+    template_id: cx-as-0-deidentify
+    timeouts:
+  google_data_loss_prevention_inspect_template.default[0]:
+    allow_limited_availability_info_types:
+    description: Sensitive data detected in CX Agent Studio conversations.
+    display_name: cx-as-0 conversations inspection
+    inspect_config:
+      - content_options:
+        custom_info_types: []
+        exclude_info_types:
+        include_quote:
+        info_types:
+          - name: CREDIT_CARD_NUMBER
+            sensitivity_score: []
+            version:
+          - name: CREDIT_CARD_TRACK_NUMBER
+            sensitivity_score: []
+            version:
+          - name: DATE_OF_BIRTH
+            sensitivity_score: []
+            version:
+          - name: EMAIL_ADDRESS
+            sensitivity_score: []
+            version:
+          - name: IBAN_CODE
+            sensitivity_score: []
+            version:
+          - name: PASSPORT
+            sensitivity_score: []
+            version:
+          - name: PERSON_NAME
+            sensitivity_score: []
+            version:
+          - name: PHONE_NUMBER
+            sensitivity_score: []
+            version:
+          - name: STREET_ADDRESS
+            sensitivity_score: []
+            version:
+          - name: SWIFT_CODE
+            sensitivity_score: []
+            version:
+        limits: []
+        min_likelihood: LIKELY
+        min_likelihood_per_info_type: []
+        rule_set: []
+    parent: projects/your-project/locations/europe
+    template_id: cx-as-0-inspect
+    timeouts:
   google_discovery_engine_data_store.datastore["cx-as-0"]:
     acl_enabled:
     content_config: CONTENT_REQUIRED
@@ -266,7 +389,6 @@ values:
   google_storage_bucket_object.deployment_kit["cx-as-0/overlay/toolsets/run_example_com/run_example_com.json"]:
     bucket: prefix-cx-as-0-build
     cache_control:
-    content: '{"description":"OpenAPI toolset for run_example_com, managed by Terraform.","displayName":"run_example_com","executionType":"SYNCHRONOUS","name":"a390baa1-cc33-5d34-ba23-43b838ab66c9","openApiToolset":{"apiAuthentication":{"serviceAgentIdTokenAuthConfig":{}},"openApiSchema":"toolsets/run_example_com/open_api_toolset/open_api_schema.yaml","serviceDirectoryConfig":{"service":"$env_var"},"tlsConfig":{"caCerts":[{"cert":"MIIFMzCCAxugAwIBAgIUeN8G3Bl8c3gDz1ZxLrhjOolUKRkwDQYJKoZIhvcNAQELBQAwGjEYMBYGA1UEAwwPcnVuLmV4YW1wbGUuY29tMCAXDTI2MDYwNTE0MjYxOFoYDzIwNzYwNjA0MTQyNjE4WjAaMRgwFgYDVQQDDA9ydW4uZXhhbXBsZS5jb20wggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDVoKXoiruZVamlxK0zHyMqUhUw8mXJNiPi6BlYexz+70gd/DbbN8OhNJraqHFl2P61xWm7cVzwBVWeg2ZdUW8JdWdoXiMJ2flQNjfbbNKdLS+RBYNlNeTiavB0+26goT7hPPawPR6XtRo2gJl8bhA9o/78lTKKPUX5J2KtPWOI6oHrFRp2t1hDWiH4g6gt5iu0a99UESLBIslkyQcp4uNdiTbem1AM7NMojt/7GBadtRHOVpsK3NPU4L8KPt61I0cT02x91oj+U5NlHiTMKvaEJ02qvNgWJmxoswM8yh8jAOO+05PpyXI6TgYV1gQHYhSfMSK3aKqhHvFJcG5keFdKVVT4HdfeC/O6MbvFDgqMDbEq0ZV7WmrSHVtaQLK1soeNxeMQUUHPcnmeZNZp2RwaFBsE8a47URbUEmPhSl0kT6NOFuxre0LV2FkRAhjw38lVZhphcqgyVWzU9Ty1UIai//dw5+/sQ/sCvqNAaocSN28ZR1SaiGHyDb+fmInEi3umACc7SKoEpnQhQrAwo6BDCPsDUDLPPL/U45+19YZB50S666I+irZVbA1RFqv4e/GLlu2r2N32dYOru2psnAYJHefeyp6LWoYvC9upUJUu82aUxJQIiP+ENo+QiUQ+xDELf22kMflNb6B0fKJGEX8P5rAz2zYGWVqmos40ncFU+wIDAQABo28wbTAdBgNVHQ4EFgQU+MwdLHM+s9YDYDicMM1noLFELggwHwYDVR0jBBgwFoAU+MwdLHM+s9YDYDicMM1noLFELggwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9ydW4uZXhhbXBsZS5jb20wDQYJKoZIhvcNAQELBQADggIBADfWEJmrOY24jZ/e0YJz6nDq6+JCWqTO+pU/4CRhpEixSf0wOt5ajYQ+HXy3bMYpAnmsW9gbY9WlnTdPPRcQmIKkts+8/nA98iyGHm8FmGlJC0o88vdQbu2eo6kIYI/Dsp3LFwA2XPnCAlUSPSk1AdElG4XtPwzf1lwTPUyL8bfxJJYbYkiNrD8uglpxjtiFl1qFPJ1CX0YCaPKyPl/Ilu0ymQC4bml/fZaeV1cnIUxq1vGoLMdwTbOasH1H3ddgicaxwYiI4TqpgTRh0JU+Vs0c9KW/PYkRtITo49coOh8Uiw97RaUVjxEQ5dilEhACEny1Eucr3IHviprBWWCWGxdsNbR0AS+tQhWgfD/O38n63+PFeYgpIt6YYUARMrqvjWXnZhNcJuObBsjkfCRxCVNsSgzTsATRc+hYQNMkpaaPoolP7sZGwsO3MJSOukQg29c5jIqdWZEEQ6UFSHnsH0uy3OYaHJJ0cDoKoWOwlA+awRdfzJfvQuyqsf0wnZPt7YWI4KjlvY2ftwlAXNY5ujPq3bkcs5W296+rhpUdP9n4MhG5KP5ilM2GgUUqbJAlSTyO5j7aRpnT+LWYho00cO/x21Ax4YgyxWiUcz5TlPmhnkdxIlmCadD5TXFLGY8AZmt0E1mIzfdPOchjrTub7ah7zyb/BGtQcnO7PgLu3oUF","displayName":"ca-0"}]}}}'
     content_disposition:
     content_encoding:
     content_language:
@@ -284,7 +406,7 @@ values:
     source_md5hash:
     temporary_hold:
     timeouts:
-  module.address-ilb.google_compute_address.internal["ilb-01"]:
+  module.address-ilb[0].google_compute_address.internal["ilb-01"]:
     address_type: INTERNAL
     deletion_policy: DELETE
     description: Terraform managed.
@@ -299,7 +421,30 @@ values:
     project: your-project
     purpose: SHARED_LOADBALANCER_VIP
     region: europe-west1
-    subnetwork: projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0
+    subnetwork: projects/prefix-gf-gecx-as-hp-0/regions/europe-west1/subnetworks/sub-0
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.bigquery-dataset[0].google_bigquery_dataset.default:
+    dataset_id: cx_as_0_conversations
+    default_collation:
+    default_encryption_configuration: []
+    default_partition_expiration_ms:
+    default_rounding_mode:
+    default_table_expiration_ms:
+    delete_contents_on_destroy: false
+    deletion_policy: DELETE
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    external_catalog_dataset_options: []
+    external_dataset_reference: []
+    friendly_name:
+    labels:
+    location: EU
+    max_time_travel_hours: '168'
+    project: your-project
+    resource_tags:
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
@@ -342,6 +487,7 @@ values:
     logging: []
     name: prefix-cx-as-0-build
     project: your-project
+    public_access_prevention: enforced
     requester_pays:
     retention_policy: []
     storage_class: STANDARD
@@ -351,67 +497,124 @@ values:
     uniform_bucket_level_access: true
     versioning:
       - enabled: true
-  module.certificate-manager.google_certificate_manager_certificate.certificates["cx-as-0"]:
+  module.cas[0].google_privateca_ca_pool.default[0]:
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_spec: []
+    issuance_policy: []
+    labels:
+    location: europe-west1
+    name: cx-as-0-ca-pool-0
+    project: your-project
+    publishing_options: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    tier: DEVOPS
+    timeouts:
+  module.cas[0].google_privateca_certificate_authority.default["cx-as-0"]:
+    certificate_authority_id: cx-as-0
+    config:
+      - subject_config:
+          - subject:
+              - common_name: example.com
+                country_code:
+                locality:
+                organization: cx-as-0
+                organizational_unit:
+                postal_code:
+                province:
+                street_address:
+            subject_alt_name: []
+        subject_key_id: []
+        x509_config:
+          - additional_extensions: []
+            aia_ocsp_servers:
+            ca_options:
+              - is_ca: true
+                max_issuer_path_length:
+                non_ca:
+                zero_max_issuer_path_length:
+            key_usage:
+              - base_key_usage:
+                  - cert_sign: true
+                    content_commitment: false
+                    crl_sign: true
+                    data_encipherment: false
+                    decipher_only: false
+                    digital_signature: false
+                    encipher_only: false
+                    key_agreement: false
+                    key_encipherment: false
+                extended_key_usage:
+                  - client_auth: false
+                    code_signing: false
+                    email_protection: false
+                    ocsp_signing: false
+                    server_auth: false
+                    time_stamping: false
+                unknown_extended_key_usages: []
+            name_constraints: []
+            policy_ids: []
+    deletion_policy: DELETE
+    deletion_protection: true
+    desired_state:
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    gcs_bucket:
+    ignore_active_certificates_on_deletion: false
+    key_spec:
+      - algorithm: RSA_PKCS1_2048_SHA256
+        cloud_kms_key_version:
+    labels:
+    lifetime: 315360000s
+    location: europe-west1
+    pem_ca_certificate:
+    project: your-project
+    skip_grace_period: true
+    subordinate_config: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+    type: SELF_SIGNED
+    user_defined_access_urls: []
+  module.certificate-manager[0].google_certificate_manager_certificate.certificates["cx-as-0-managed"]:
     deletion_policy: DELETE
     description:
     effective_labels:
       goog-terraform-provisioned: 'true'
     labels:
     location: europe-west1
-    managed: []
-    name: cx-as-0
+    managed:
+      - dns_authorizations:
+        domains:
+          - run.example.com
+    name: cx-as-0-managed
     project: your-project
     scope:
-    self_managed:
-      - certificate_pem:
-        pem_certificate: "-----BEGIN CERTIFICATE-----\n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\n-----END CERTIFICATE-----\n"
-        pem_private_key: "-----BEGIN PRIVATE KEY-----\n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\n\
-          4PE9FhNDIRELhYGn0UZECMUEu98vvfQr\n-----END PRIVATE KEY-----\n"
-        pem_private_key_wo:
-        pem_private_key_wo_version:
-        private_key_pem:
+    self_managed: []
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
-  module.cloud-run.google_cloud_run_v2_service.service[0]:
+  module.certificate-manager[0].google_certificate_manager_certificate_issuance_config.default["cx-as-0"]:
+    certificate_authority_config:
+      - certificate_authority_service_config:
+          - {}
+    deletion_policy: DELETE
+    description:
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    key_algorithm: ECDSA_P256
+    labels:
+    lifetime: 1814400s
+    location: europe-west1
+    name: cx-as-0
+    project: your-project
+    rotation_window_percentage: 34
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+  module.cloud-run[0].google_cloud_run_v2_service.service[0]:
     annotations:
     binary_authorization: []
     build_config: []
@@ -471,7 +674,7 @@ values:
             cpu_utilization:
             max_instance_count: 3
             min_instance_count: 1
-        service_account: gecx-as-0@prefix-gf-ai-apps-as-0.iam.gserviceaccount.com
+        service_account: gecx-as-0@prefix-gf-gecx-as-0.iam.gserviceaccount.com
         service_mesh: []
         session_affinity:
         volumes: []
@@ -479,14 +682,14 @@ values:
           - connector:
             egress: ALL_TRAFFIC
             network_interfaces:
-              - network: projects/prefix-gf-srun-hp-0/global/networks/net-0
-                subnetwork: projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0
+              - network: projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
+                subnetwork: projects/prefix-gf-gecx-as-hp-0/regions/europe-west1/subnetworks/sub-0
                 tags: []
         workload_identity_config: []
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
-  module.cloud-run.google_cloud_run_v2_service_iam_binding.binding["roles/run.invoker"]:
+  module.cloud-run[0].google_cloud_run_v2_service_iam_binding.binding["roles/run.invoker"]:
     condition: []
     members:
     role: roles/run.invoker
@@ -506,14 +709,43 @@ values:
     private_visibility_config:
       - gke_clusters: []
         networks:
-          - network_url: projects/prefix-gf-srun-hp-0/global/networks/net-0
+          - network_url: projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     project: your-project
     reverse_lookup: false
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts:
     visibility: private
-  module.lb_internal.google_compute_forwarding_rule.default:
+  module.kb-bucket.google_storage_bucket.bucket[0]:
+    autoclass: []
+    cors: []
+    custom_placement_config: []
+    default_event_based_hold:
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_object_retention:
+    encryption: []
+    force_destroy: false
+    hierarchical_namespace: []
+    ip_filter: []
+    labels:
+    lifecycle_rule: []
+    location: EUROPE-WEST1
+    logging: []
+    name: prefix-cx-as-0-kb
+    project: your-project
+    public_access_prevention: enforced
+    requester_pays:
+    retention_policy: []
+    storage_class: STANDARD
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts:
+    uniform_bucket_level_access: true
+    versioning:
+      - enabled: true
+  module.lb_internal[0].google_compute_forwarding_rule.default:
     all_ports:
     allow_global_access:
     allow_psc_global_access:
@@ -526,7 +758,7 @@ values:
     labels:
     load_balancing_scheme: INTERNAL_MANAGED
     name: cx-as-0-internal
-    network: projects/prefix-gf-srun-hp-0/global/networks/net-0
+    network: projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     network_tier: PREMIUM
     no_automate_dns_zone:
     port_range: '443'
@@ -536,9 +768,9 @@ values:
     region: europe-west1
     service_label:
     source_ip_ranges:
-    subnetwork: projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0
+    subnetwork: projects/prefix-gf-gecx-as-hp-0/regions/europe-west1/subnetworks/sub-0
     timeouts:
-  module.lb_internal.google_compute_region_backend_service.default["default"]:
+  module.lb_internal[0].google_compute_region_backend_service.default["default"]:
     affinity_cookie_ttl_sec:
     backend:
       - balancing_mode: UTILIZATION
@@ -586,7 +818,7 @@ values:
     subsetting: []
     timeouts:
     tls_settings: []
-  module.lb_internal.google_compute_region_network_endpoint_group.default["cx-as-0-internal"]:
+  module.lb_internal[0].google_compute_region_network_endpoint_group.default["cx-as-0-internal"]:
     app_engine: []
     cloud_function: []
     cloud_run:
@@ -601,7 +833,7 @@ values:
     region: europe-west1
     subnetwork:
     timeouts:
-  module.lb_internal.google_compute_region_target_https_proxy.default[0]:
+  module.lb_internal[0].google_compute_region_target_https_proxy.default[0]:
     deletion_policy: DELETE
     description: Terraform managed.
     http_keep_alive_timeout_sec:
@@ -612,7 +844,7 @@ values:
     ssl_certificates:
     ssl_policy:
     timeouts:
-  module.lb_internal.google_compute_region_url_map.default:
+  module.lb_internal[0].google_compute_region_url_map.default:
     default_route_action: []
     default_url_redirect: []
     deletion_policy: DELETE
@@ -625,7 +857,7 @@ values:
     region: europe-west1
     test: []
     timeouts:
-  module.lb_internal_redirect.google_compute_forwarding_rule.default:
+  module.lb_internal_redirect[0].google_compute_forwarding_rule.default:
     all_ports:
     allow_global_access:
     allow_psc_global_access:
@@ -638,7 +870,7 @@ values:
     labels:
     load_balancing_scheme: INTERNAL_MANAGED
     name: cx-as-0-internal-redirect
-    network: projects/prefix-gf-srun-hp-0/global/networks/net-0
+    network: projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     network_tier: PREMIUM
     no_automate_dns_zone:
     port_range: '80'
@@ -648,9 +880,9 @@ values:
     region: europe-west1
     service_label:
     source_ip_ranges:
-    subnetwork: projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0
+    subnetwork: projects/prefix-gf-gecx-as-hp-0/regions/europe-west1/subnetworks/sub-0
     timeouts:
-  module.lb_internal_redirect.google_compute_region_target_http_proxy.default[0]:
+  module.lb_internal_redirect[0].google_compute_region_target_http_proxy.default[0]:
     deletion_policy: DELETE
     description: Terraform managed.
     http_keep_alive_timeout_sec:
@@ -658,7 +890,7 @@ values:
     project: your-project
     region: europe-west1
     timeouts:
-  module.lb_internal_redirect.google_compute_region_url_map.default:
+  module.lb_internal_redirect[0].google_compute_region_url_map.default:
     default_route_action: []
     default_service:
     default_url_redirect:
@@ -692,7 +924,7 @@ values:
     labels:
     load_balancing_scheme: INTERNAL_MANAGED
     name: example-com-onprem-onprem-01
-    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-srun-hp-0/global/networks/net-0
+    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     no_automate_dns_zone:
     port_range: '443'
     ports:
@@ -701,7 +933,7 @@ values:
     region: europe-west1
     service_label:
     source_ip_ranges:
-    subnetwork: projects/prefix-gf-srun-hp-0/regions/europe-west1/subnetworks/sub-0
+    subnetwork: projects/prefix-gf-gecx-as-hp-0/regions/europe-west1/subnetworks/sub-0
     timeouts:
   module.lbs-int-proxy["example-com-onprem/onprem-01"].google_compute_network_endpoint.default["b-0"]:
     deletion_policy: DELETE
@@ -738,7 +970,7 @@ values:
     deletion_policy: DELETE
     description: Terraform managed.
     name: example-com-onprem-onprem-01-b
-    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-srun-hp-0/global/networks/net-0
+    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     network_endpoint_type: NON_GCP_PRIVATE_IP_PORT
     project: your-project
     subnetwork:
@@ -749,7 +981,7 @@ values:
     deletion_policy: DELETE
     description: Terraform managed.
     name: example-com-onprem-onprem-01-c
-    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-srun-hp-0/global/networks/net-0
+    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     network_endpoint_type: NON_GCP_PRIVATE_IP_PORT
     project: your-project
     subnetwork:
@@ -760,7 +992,7 @@ values:
     deletion_policy: DELETE
     description: Terraform managed.
     name: example-com-onprem-onprem-01-d
-    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-srun-hp-0/global/networks/net-0
+    network: https://www.googleapis.com/compute/v1/projects/prefix-gf-gecx-as-hp-0/global/networks/net-0
     network_endpoint_type: NON_GCP_PRIVATE_IP_PORT
     project: your-project
     subnetwork:
@@ -908,8 +1140,12 @@ values:
     timeouts:
 
 counts:
+  google_bigquery_dataset: 1
+  google_bigquery_table: 1
   google_certificate_manager_certificate: 1
+  google_certificate_manager_certificate_issuance_config: 1
   google_ces_app: 1
+  google_ces_security_settings: 1
   google_cloud_run_v2_service: 1
   google_cloud_run_v2_service_iam_binding: 1
   google_compute_address: 1
@@ -923,16 +1159,20 @@ counts:
   google_compute_region_target_https_proxy: 1
   google_compute_region_target_tcp_proxy: 1
   google_compute_region_url_map: 2
+  google_data_loss_prevention_deidentify_template: 1
+  google_data_loss_prevention_inspect_template: 1
   google_discovery_engine_data_store: 1
   google_discovery_engine_schema: 1
   google_dns_managed_zone: 1
+  google_privateca_ca_pool: 1
+  google_privateca_certificate_authority: 1
   google_service_directory_endpoint: 2
   google_service_directory_namespace: 1
   google_service_directory_service: 2
-  google_storage_bucket: 1
+  google_storage_bucket: 2
   google_storage_bucket_object: 5
-  modules: 9
-  resources: 38
+  modules: 12
+  resources: 47
   terraform_data: 1
 
 outputs:
@@ -940,7 +1180,24 @@ outputs:
     cx-as-0:
       console_url: https://ces.cloud.google.com/projects/your-project/locations/eu/apps/cx-as-0
       name: projects/your-project/locations/eu/apps/cx-as-0
+  buckets:
+    audio:
+    build: prefix-cx-as-0-build
+    kb: prefix-cx-as-0-kb
   commands: __missing__
+  data_governance:
+    bigquery_export:
+      dataset: cx_as_0_conversations
+      enabled: true
+      project: your-project
+      retention_days: 30
+      tables:
+        cx-as-0: cx-as-0
+    redaction:
+      deidentify_template: projects/your-project/locations/europe/deidentifyTemplates/cx-as-0-deidentify
+      enabled: true
+      inspect_template: projects/your-project/locations/europe/inspectTemplates/cx-as-0-inspect
+    retention:
   datastores: __missing__
   deployment_kits:
     cx-as-0: gs://prefix-cx-as-0-build/kits/cx-as-0
