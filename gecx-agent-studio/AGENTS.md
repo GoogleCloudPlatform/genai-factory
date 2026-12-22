@@ -28,7 +28,7 @@ The `gecx-agent-studio` factory deploys a **Gemini Enterprise for Customer Exper
 - **Tests** ([`tests/gecx_agent_studio/`](../tests/gecx_agent_studio)):
   - `0_prereqs`: `simple`, `no_host_prj`
   - `1_apps`: `simple`, `enterprise`
-  - Python unit tests: [`test_kb_ingest.py`](../tests/gecx_agent_studio/test_kb_ingest.py), [`test_sample_agent.py`](../tests/gecx_agent_studio/test_sample_agent.py)
+  - Python unit tests: [`test_deployment_kit.py`](../tests/gecx_agent_studio/test_deployment_kit.py), [`test_kb_ingest.py`](../tests/gecx_agent_studio/test_kb_ingest.py), [`test_sample_agent.py`](../tests/gecx_agent_studio/test_sample_agent.py)
 
 ## Testing & Inventory Regeneration
 
