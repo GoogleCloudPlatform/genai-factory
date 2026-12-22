@@ -500,7 +500,7 @@ values:
               OR (protoPayload.serviceName="ces.googleapis.com" AND protoPayload.methodName=~"AgentService.(UpdateSecuritySettings|DeleteApp)$")
               OR (protoPayload.serviceName="serviceusage.googleapis.com" AND protoPayload.methodName:"DisableService"
               AND protoPayload.resourceName=~"/services/(bigquery|ces|dlp|logging).googleapis.com$"))
-              AND NOT protoPayload.authenticationInfo.principalEmail="iac-rw@prefix-gf-gecx-as-0.iam.gserviceaccount.com"
+              AND NOT protoPayload.authenticationInfo.principalEmail=("iac-rw@prefix-gf-gecx-as-0.iam.gserviceaccount.com")
             label_extractors:
               method: EXTRACT(protoPayload.methodName)
               principal: EXTRACT(protoPayload.authenticationInfo.principalEmail)

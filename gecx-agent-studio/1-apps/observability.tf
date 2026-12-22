@@ -33,6 +33,7 @@ locals {
     # errors are always written.
     responses = "logName=\"projects/${var.project_id}/logs/ces.googleapis.com%2Fresponses\""
   }
+  log_filter_not_automation = "NOT protoPayload.authenticationInfo.principalEmail=(${join(" OR ", [for p in local.automation_principals : "\"${p}\""])})"
   # De-identification calls made by the CX Agent Studio service agent with
   # the app templates, for every turn. They are only logged if Data Access
   # audit logs (ADMIN_READ) are enabled for dlp.googleapis.com (0-prereqs).
@@ -184,7 +185,7 @@ locals {
           "(protoPayload.serviceName=\"ces.googleapis.com\" AND protoPayload.methodName=~\"AgentService.(UpdateSecuritySettings|DeleteApp)$\")",
           "(protoPayload.serviceName=\"serviceusage.googleapis.com\" AND protoPayload.methodName:\"DisableService\" AND protoPayload.resourceName=~\"/services/(bigquery|ces|dlp|logging).googleapis.com$\")",
         ])})",
-        "NOT protoPayload.authenticationInfo.principalEmail=\"${local.service_account_emails["service-01/iac-rw"]}\"",
+        local.log_filter_not_automation,
       ])
       labels = {
         method    = "EXTRACT(protoPayload.methodName)"
@@ -205,7 +206,7 @@ locals {
       filter = join(" AND ", [
         local.log_filters.activity,
         "protoPayload.serviceName=\"ces.googleapis.com\"",
-        "NOT protoPayload.authenticationInfo.principalEmail=(${join(" OR ", [for p in local.automation_principals : "\"${p}\""])})",
+        local.log_filter_not_automation,
         "NOT protoPayload.authenticationInfo.principalEmail=~\"@gcp-sa-ces.iam.gserviceaccount.com$\"",
       ])
       labels = {
