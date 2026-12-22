@@ -62,3 +62,37 @@ resource "google_service_account_iam_member" "me_sa_token_creator" {
   role               = "roles/iam.serviceAccountTokenCreator"
   member             = "user:${local.effective_user_identity}"
 }
+
+# Prevents tampering with the data governance controls of the service project:
+# only the iac-rw service account (and the listed break-glass principals) can
+# change or delete the PII redaction templates and the tools endpoint control
+# policy, even if other principals are project owners. Redaction fails open:
+# CX Agent Studio stores conversations unredacted if a template is deleted.
+resource "google_iam_deny_policy" "governance" {
+  count = var.governance_deny_policy.enabled ? 1 : 0
+  parent = urlencode(join("/", [
+    "cloudresourcemanager.googleapis.com/projects",
+    module.projects.projects["service-01"].project_id
+  ]))
+  name         = "gecx-governance-controls"
+  display_name = "CX Agent Studio governance controls"
+  rules {
+    description = "Only automation can change the PII redaction templates and the tools endpoint control policy."
+    deny_rule {
+      denied_principals = ["principalSet://goog/public:all"]
+      exception_principals = concat(
+        [
+          "principal://iam.googleapis.com/projects/-/serviceAccounts/${module.projects.service_accounts["service-01/iac-rw"].email}"
+        ],
+        var.governance_deny_policy.exception_principals
+      )
+      denied_permissions = [
+        "ces.googleapis.com/securitySettings.update",
+        "dlp.googleapis.com/deidentifyTemplates.delete",
+        "dlp.googleapis.com/deidentifyTemplates.update",
+        "dlp.googleapis.com/inspectTemplates.delete",
+        "dlp.googleapis.com/inspectTemplates.update",
+      ]
+    }
+  }
+}

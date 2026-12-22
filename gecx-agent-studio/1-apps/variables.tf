@@ -241,6 +241,62 @@ variable "networking_config" {
   nullable = false
 }
 
+variable "observability_config" {
+  description = "Monitoring of the agents and of the data governance controls: alerts, log-based metrics, a Cloud Monitoring dashboard and BigQuery reporting views."
+  type = object({
+    alerts = optional(object({
+      enabled = optional(bool, true)
+      # Ids of existing notification channels, and emails for which
+      # notification channels are created.
+      notification_channels = optional(list(string), [])
+      notification_emails   = optional(list(string), [])
+      # Alert on any change to the apps not made by the automation service
+      # account, e.g. from the console. Recommended in production.
+      out_of_band_changes = optional(bool, false)
+      # Set a threshold to null to disable the corresponding alert.
+      thresholds = optional(object({
+        api_errors_per_5m             = optional(number, 5)
+        backend_5xx_per_5m            = optional(number, 5)
+        guardrail_triggers_per_15m    = optional(number, 10)
+        llm_fallbacks_per_10m         = optional(number, 5)
+        quota_utilization_percent     = optional(number, 60)
+        reasoning_loop_limits_per_10m = optional(number, 5)
+        session_errors_per_5m         = optional(number, 5)
+        tool_errors_per_5m            = optional(number, 5)
+        turn_latency_p95_ms           = optional(number, 10000)
+      }), {})
+    }), {})
+    dashboard = optional(bool, true)
+    reporting = optional(object({
+      enabled = optional(bool, true)
+      # Principals allowed to query the reporting views, which exclude
+      # conversation content. They don't get access to the export dataset.
+      readers = optional(list(string), [])
+    }), {})
+  })
+  nullable = false
+  default  = {}
+  validation {
+    condition = alltrue([
+      for m in var.observability_config.reporting.readers : can(regex(
+        "^(user|group|serviceAccount|domain|principal|principalSet):", m
+      ))
+    ])
+    error_message = "Reporting readers must be prefixed with user:, group:, serviceAccount:, domain:, principal: or principalSet:."
+  }
+  validation {
+    condition = (
+      var.observability_config.alerts.thresholds.quota_utilization_percent == null ||
+      try(
+        var.observability_config.alerts.thresholds.quota_utilization_percent > 0 &&
+        var.observability_config.alerts.thresholds.quota_utilization_percent <= 100,
+        false
+      )
+    )
+    error_message = "quota_utilization_percent must be null or in the range (0, 100]."
+  }
+}
+
 variable "prefix" {
   description = "The unique name prefix to be used for all global unique resources."
   type        = string
