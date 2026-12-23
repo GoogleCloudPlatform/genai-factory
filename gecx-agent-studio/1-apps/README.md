@@ -177,6 +177,10 @@ Do not edit the `variables-fast.tf` file, as it needs to reflect FAST standard v
 - Map data store tools in `agents_configs.<app id>.data_store_tools` (defaults to `{ kb_data_store = "<app id>" }` when a data store with the same key exists).
 - Never commit `environment.json` inside `data/apps/<app id>`: Terraform generates it per environment in the deployment kit.
 
+### Change the model
+
+The sample agent pins its model in `modelSettings.model` of [app.json](./data/apps/cx-as-0/app.json). Always set it: otherwise CX Agent Studio chooses the model, and can change it when a model is retired. To use another [supported model](https://docs.cloud.google.com/gemini-enterprise-cx/cx-agent-studio/agent#model-support), change the value and run the deployment commands again. Before doing so in production, compare answers, latency, and token usage, and check your quotas, which are set per model.
+
 ## Pull remote agents
 
 After editing an agent in the CX Agent Studio console, pull it back into a temporary folder and copy the changes into `data/apps/<app id>` (excluding `environment.json` and platform-owned toolsets under `toolsets/`):
