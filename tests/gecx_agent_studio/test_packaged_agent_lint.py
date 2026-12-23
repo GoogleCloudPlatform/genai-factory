@@ -15,7 +15,8 @@
 
 Runs the actual templates/outputs.sh with the kit rendered by
 deployment-kit.tf. Commands calling Google Cloud are replaced with stubs:
-only `cxas lint`, which works offline, is executed.
+only `cxas lint`, which needs no credentials, is executed. uvx downloads
+cxas-scrapi from PyPI, unless it is already in the uv cache.
 """
 
 import json
@@ -23,6 +24,8 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+
+import pytest
 
 STAGE = Path(__file__).resolve().parents[2] / "gecx-agent-studio/1-apps"
 TERRAFORM_BIN = os.environ.get("TERRAFORM", "terraform")
@@ -90,6 +93,9 @@ if [ "$5" = lint ]; then exec "$REAL_UVX" "$@"; fi
 
 
 def test_packaged_agent_passes_cxas_lint(tmp_path: Path):
+  if shutil.which(TERRAFORM_BIN) is None:
+    pytest.skip(f"{TERRAFORM_BIN} binary not available")
+
   for folder in ("data", "templates"):
     shutil.copytree(STAGE / folder, tmp_path / folder)
   kit_tf = (STAGE / "deployment-kit.tf").read_text(encoding="utf-8")
@@ -122,6 +128,7 @@ def test_packaged_agent_passes_cxas_lint(tmp_path: Path):
           "PATH": f"{bin_dir}:{os.environ['PATH']}",
           "REAL_UVX": real_uvx,
       }, text=True, capture_output=True)
+  assert result.returncode == 0, result.stdout + result.stderr
+  # Make sure that the lint was not skipped.
   commands = (tmp_path / "cxas-commands").read_text(encoding="utf-8").split()
-  # The script only gets to the push if the lint succeeds.
   assert commands == ["lint", "apps", "push"], result.stdout + result.stderr
