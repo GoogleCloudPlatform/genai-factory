@@ -58,7 +58,13 @@ values:
     resource_tags:
     schema: '[{"mode":"REQUIRED","name":"project_id","type":"STRING"},{"mode":"NULLABLE","name":"location","type":"STRING"},{"mode":"NULLABLE","name":"app_id","type":"STRING"},{"mode":"NULLABLE","name":"app_version_id","type":"STRING"},{"mode":"NULLABLE","name":"deployment_id","type":"STRING"},{"mode":"NULLABLE","name":"study_id","type":"STRING"},{"mode":"NULLABLE","name":"study_arm_id","type":"STRING"},{"mode":"REQUIRED","name":"conversation_id","type":"STRING"},{"mode":"REQUIRED","name":"turn_index","type":"INTEGER"},{"mode":"REQUIRED","name":"create_time","type":"TIMESTAMP"},{"fields":[{"mode":"NULLABLE","name":"role","type":"STRING"},{"mode":"NULLABLE","name":"event_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"chunks","type":"JSON"}],"mode":"REPEATED","name":"messages","type":"RECORD"},{"fields":[{"mode":"NULLABLE","name":"name","type":"STRING"},{"mode":"NULLABLE","name":"start_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"end_time","type":"TIMESTAMP"},{"mode":"NULLABLE","name":"attributes","type":"JSON"},{"mode":"NULLABLE","name":"child_spans","type":"JSON"}],"mode":"REPEATED","name":"root_spans","type":"RECORD"}]'
     schema_foreign_type_info: []
-    table_constraints: []
+    table_constraints:
+      - foreign_keys: []
+        primary_key:
+          - columns:
+              - project_id
+              - conversation_id
+              - turn_index
     table_id: cx-as-0
     table_metadata_view:
     table_replication_info: []
