@@ -3,6 +3,9 @@
   "displayName": "[TF] [dev] CES Blueprint Agent",
   "description": "An example Gemini Enterprise for CX application",
   "rootAgent": "root_agent",
+  "modelSettings": {
+    "model": "gemini-3.7-flash"
+  },
   "audioProcessingConfig": {
     "synthesizeSpeechConfigs": {
       "en-US": {}
