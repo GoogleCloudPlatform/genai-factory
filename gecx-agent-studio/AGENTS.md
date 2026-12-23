@@ -7,10 +7,11 @@ The `gecx-agent-studio` factory deploys a **Gemini Enterprise for Customer Exper
 - **`0-prereqs`** ([`0-prereqs/README.md`](./0-prereqs/README.md)):
   - Service project (`0-prereqs/data/projects/service-01.yaml`) and optional Shared VPC host project (`0-prereqs/data/projects/host.yaml`).
   - VPC, subnet, proxy-only subnet (for internal TCP proxy load balancer), Private Google Access, and Cloud DNS response policies (`0-prereqs/networking.tf`).
-  - Stage 1 automation service account (`iac-rw`), least-privilege Cloud Run runtime SA (`roles/logging.logWriter` only), CX Agent Studio service agent permissions, and versioned/PAP-enforced state bucket.
+  - Stage 1 automation service account (`iac-rw`), least-privilege Cloud Run runtime SA (`roles/logging.logWriter` only), CX Agent Studio service agent permissions, DLP/CES `ADMIN_READ` Data Access audit logs, optional governance IAM deny policy (`governance_deny_policy`), and versioned/PAP-enforced state bucket.
 - **`1-apps`** ([`1-apps/README.md`](./1-apps/README.md)):
   - **Discovery Engine Data Store & GCS Buckets** ([`1-apps/main.tf`](./1-apps/main.tf)): Unstructured data store backed by a dedicated `-kb` GCS bucket ([`1-apps/data/datastores/`](./1-apps/data/datastores)) and a `-build` bucket for deployment kits.
   - **Data Governance** ([`1-apps/data-governance.tf`](./1-apps/data-governance.tf), [`1-apps/main.tf`](./1-apps/main.tf)): DLP inspect/de-identify templates for PII redaction, BigQuery export dataset and per-app tables with configurable partition retention ([`1-apps/data/bigquery/conversations-schema.json`](./1-apps/data/bigquery/conversations-schema.json)), optional audio recordings bucket, optional CMEK, endpoint control policy (`google_ces_security_settings`), and Terraform-owned `logging_settings`.
+  - **Observability & KPI Reporting** ([`1-apps/observability.tf`](./1-apps/observability.tf), [`1-apps/reporting.tf`](./1-apps/reporting.tf), [`1-apps/templates/reporting/`](./1-apps/templates/reporting)): Log-based metrics, alerts (including critical DLP redaction failure, governance-change, and > 60% CES quota utilization PromQL alerts), Cloud Monitoring operational and Quotas dashboards, and authorized BigQuery KPI views (`turns`, `conversations`, `daily_kpis`, `tool_calls`) that exclude conversation content.
   - **CX Agent Studio App & Deployment Kits** ([`1-apps/main.tf`](./1-apps/main.tf), [`1-apps/deployment-kit.tf`](./1-apps/deployment-kit.tf)): Creates `google_ces_app` and publishes per-app deployment kits (`environment.json` and `overlay/` platform toolsets) to the build bucket.
   - **Private Cloud Run Toolset (optional)** ([`1-apps/cloud-run.tf`](./1-apps/cloud-run.tf), [`1-apps/cloud-run-lb.tf`](./1-apps/cloud-run-lb.tf)): Internal Cloud Run service fronted by an Internal Application Load Balancer with a Private CAS CA + Certificate Manager managed certificate, registered in Service Directory.
   - **On-Premises Private Access** ([`1-apps/private-network-access.tf`](./1-apps/private-network-access.tf)): Service Directory namespace, Cloud DNS zone, and Internal TCP Proxy Load Balancer with hybrid NEGs.
@@ -23,12 +24,12 @@ The `gecx-agent-studio` factory deploys a **Gemini Enterprise for Customer Exper
   - [`0-prereqs/data/projects/host.yaml`](./0-prereqs/data/projects/host.yaml)
   - [`0-prereqs/networking.tf`](./0-prereqs/networking.tf)
 - **Stage 1 (`1-apps`)**:
-  - [`1-apps/main.tf`](./1-apps/main.tf), [`1-apps/data-governance.tf`](./1-apps/data-governance.tf), [`1-apps/deployment-kit.tf`](./1-apps/deployment-kit.tf), [`1-apps/cloud-run.tf`](./1-apps/cloud-run.tf), [`1-apps/cloud-run-lb.tf`](./1-apps/cloud-run-lb.tf), [`1-apps/private-network-access.tf`](./1-apps/private-network-access.tf), [`1-apps/variables.tf`](./1-apps/variables.tf), [`1-apps/outputs.tf`](./1-apps/outputs.tf)
-  - Agent data & helper scripts: [`1-apps/data/`](./1-apps/data), [`1-apps/scripts/kb_ingest.py`](./1-apps/scripts/kb_ingest.py), [`1-apps/templates/outputs.sh`](./1-apps/templates/outputs.sh)
+  - [`1-apps/main.tf`](./1-apps/main.tf), [`1-apps/data-governance.tf`](./1-apps/data-governance.tf), [`1-apps/observability.tf`](./1-apps/observability.tf), [`1-apps/reporting.tf`](./1-apps/reporting.tf), [`1-apps/deployment-kit.tf`](./1-apps/deployment-kit.tf), [`1-apps/cloud-run.tf`](./1-apps/cloud-run.tf), [`1-apps/cloud-run-lb.tf`](./1-apps/cloud-run-lb.tf), [`1-apps/private-network-access.tf`](./1-apps/private-network-access.tf), [`1-apps/variables.tf`](./1-apps/variables.tf), [`1-apps/outputs.tf`](./1-apps/outputs.tf)
+  - Agent data, SQL views & helper scripts: [`1-apps/data/`](./1-apps/data), [`1-apps/scripts/kb_ingest.py`](./1-apps/scripts/kb_ingest.py), [`1-apps/templates/outputs.sh`](./1-apps/templates/outputs.sh), [`1-apps/templates/reporting/`](./1-apps/templates/reporting)
 - **Tests** ([`tests/gecx_agent_studio/`](../tests/gecx_agent_studio)):
   - `0_prereqs`: `simple`, `no_host_prj`
   - `1_apps`: `simple`, `enterprise`
-  - Python unit tests: [`test_kb_ingest.py`](../tests/gecx_agent_studio/test_kb_ingest.py), [`test_sample_agent.py`](../tests/gecx_agent_studio/test_sample_agent.py)
+  - Python unit tests: [`test_deployment_kit.py`](../tests/gecx_agent_studio/test_deployment_kit.py), [`test_kb_ingest.py`](../tests/gecx_agent_studio/test_kb_ingest.py), [`test_sample_agent.py`](../tests/gecx_agent_studio/test_sample_agent.py)
 
 ## Testing & Inventory Regeneration
 

@@ -24,30 +24,31 @@
 locals {
   _kit_env_logging_common = merge(
     {
-      redactionConfig = local.redaction.enabled ? merge(
+      # Keep each object flat via merge() rather than wrapping in a ternary
+      # whose branches have different attribute shapes (which HCL unifies to
+      # map(string), coercing booleans to "true"/"false").
+      redactionConfig = merge(
         {
-          enableRedaction = true
+          enableRedaction = local.redaction.enabled
         },
-        local.redaction.deidentify_template == null ? {} : {
+        !local.redaction.enabled || local.redaction.deidentify_template == null ? {} : {
           deidentifyTemplate = local.redaction.deidentify_template
         },
-        local.redaction.inspect_template == null ? {} : {
+        !local.redaction.enabled || local.redaction.inspect_template == null ? {} : {
           inspectTemplate = local.redaction.inspect_template
         }
-        ) : {
-        enableRedaction = false
-      }
-      bigqueryExportSettings = local.bigquery_export.enabled ? merge(
+      )
+      bigqueryExportSettings = merge(
         {
-          enabled = true
+          enabled = local.bigquery_export.enabled
+        },
+        !local.bigquery_export.enabled ? {} : {
           project = local.bigquery_export.project
         },
-        local.bigquery_export.dataset == null ? {} : {
+        !local.bigquery_export.enabled || local.bigquery_export.dataset == null ? {} : {
           dataset = local.bigquery_export.dataset
         }
-        ) : {
-        enabled = false
-      }
+      )
     },
     local._dg.llm_metrics_opted_out ? {
       metricAnalysisSettings = {

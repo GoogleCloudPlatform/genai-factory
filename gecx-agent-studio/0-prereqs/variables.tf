@@ -25,6 +25,25 @@ variable "enable_iac_sa_impersonation" {
   default     = true
 }
 
+variable "governance_deny_policy" {
+  description = "IAM deny policy that prevents principals other than the iac-rw service account and the listed exceptions from changing or deleting the PII redaction templates and the tools endpoint control policy. Creating it requires roles/iam.denyAdmin on the organization."
+  type = object({
+    enabled = optional(bool, false)
+    # Break-glass principals, in the IAM v2 format (e.g.
+    # principalSet://goog/group/security-admins@example.com).
+    exception_principals = optional(list(string), [])
+  })
+  nullable = false
+  default  = {}
+  validation {
+    condition = alltrue([
+      for p in var.governance_deny_policy.exception_principals :
+      can(regex("^principal(Set)?://", p))
+    ])
+    error_message = "Exception principals must use the IAM v2 format, e.g. principalSet://goog/group/admins@example.com."
+  }
+}
+
 variable "networking_config" {
   description = "The networking configuration."
   type = object({

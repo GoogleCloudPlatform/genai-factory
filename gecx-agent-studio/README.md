@@ -19,6 +19,11 @@ The deployment includes:
 - An **endpoint control policy** (`google_ces_security_settings`) restricting the origins tools can call directly.
 - **Managed internal TLS** backed by a private Certificate Authority Service (CAS) CA and Certificate Manager (no private keys in code or Terraform state).
 - **Least-privilege runtime identity** for the sample Cloud Run tool backend (`roles/logging.logWriter` only) and a versioned, public-access-prevented Terraform state bucket.
+- **Governance monitoring and protection**: alerts on PII redaction failures (CX Agent Studio stores conversations unredacted when a DLP template is missing or unreadable) and on out-of-band governance changes, backed by Data Access audit logs, plus an optional IAM deny policy protecting the redaction templates and endpoint control policy.
+
+**Observability**
+- **Log-based metrics, alerts, and dashboards**: Cloud Monitoring alerts on session, API (5xx/429), and tool errors, LLM fallbacks, reasoning loop limits, guardrail spikes, response latency, quota utilization (> 60% of limit across all CES quotas) and quota exceeded events, and tool backend 5xx errors, plus prebuilt `CX Agent Studio - <name>` and `CX Agent Studio - <name> - Quotas` dashboards.
+- **Authorized BigQuery reporting views**: `turns`, `conversations`, `daily_kpis`, and `tool_calls` views in a dedicated reporting dataset, authorized on the conversation export so analysts can query KPIs without access to conversation content.
 
 **Cloud Run (optional)**
 - A sample **Cloud Run** instance, privately accessible from CX Agent Studio through an Internal Application Load Balancer and Service Directory, with direct VPC egress. Can be disabled with `cloud_run_config.enable = false`.
