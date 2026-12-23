@@ -142,9 +142,9 @@ module "bigquery-dataset" {
 
 # Conversation export tables, one per app (the table id is the app id).
 # CX Agent Studio creates missing tables with a fixed 30-day partition
-# expiration, and never changes existing ones: creating them here makes the
-# retention configurable, and ensures the table exists even if the export is
-# enabled after the app was created. CX Agent Studio silently drops rows if
+# expiration, and doesn't change the retention of existing ones: creating them
+# here makes it configurable, and ensures the table exists even if the export
+# is enabled after the app was created. CX Agent Studio silently drops rows if
 # the column types and modes don't match exactly what it expects.
 resource "google_bigquery_table" "conversations" {
   for_each            = local.bigquery_export.enabled ? var.agents_configs : {}
@@ -167,6 +167,13 @@ resource "google_bigquery_table" "conversations" {
     for_each = local._dg.encryption_keys.bigquery == null ? [] : [""]
     content {
       kms_key_name = local._dg.encryption_keys.bigquery
+    }
+  }
+  # CX Agent Studio needs this exact key to replace a turn exported twice
+  # instead of duplicating it.
+  table_constraints {
+    primary_key {
+      columns = ["project_id", "conversation_id", "turn_index"]
     }
   }
   lifecycle {
