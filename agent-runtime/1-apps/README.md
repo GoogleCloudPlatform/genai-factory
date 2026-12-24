@@ -58,6 +58,29 @@ The platform grants the agents in the project a default set of roles, such as wr
 > [!NOTE]
 > The role is granted right after the agent is created, and it can take a few minutes to propagate. Until then, queries after a fresh deploy may fail with `403 PERMISSION_DENIED` from Firestore, sometimes intermittently: wait a few minutes and retry.
 
+### Direct model access
+
+The default roles include `aiplatform.endpoints.predict`, so every agent in the project can call models directly. With one agent per project, as in this factory, there is nothing to restrict.
+
+If the project also hosts agents that must not call models directly, for example because they go through a central model proxy, use an [IAM deny policy](https://docs.cloud.google.com/iam/docs/deny-overview). Removing the default role isn't enough, as the platform can grant it again when the next agent is deployed. You can add the policy to the [project file](../0-prereqs/data/projects/service-01.yaml) of the 0-prereqs stage:
+
+```yaml
+iam_deny_policies:
+  agents-direct-inference:
+    rules:
+      - description: Only approved agents can call models directly.
+        denied_principals:
+          - principalSet://agents.global.org-ORGANIZATION_ID.system.id.goog/attribute.platformContainer/aiplatform/projects/PROJECT_NUMBER
+        denied_permissions:
+          - aiplatform.googleapis.com/endpoints.predict
+        # Agents that can still call models: use the value of
+        # the agent_identity output of this stage.
+        exception_principals:
+          - principal://agents.global.org-ORGANIZATION_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/REGION/reasoningEngines/AGENT_ID
+```
+
+Creating deny policies requires `roles/iam.denyAdmin` on the organization. Keep all the exceptions of a project in one policy: deny policies are evaluated independently, so agents that are each the only exception of their own policy block each other. Re-creating an agent changes its identity, so update the exceptions when you do.
+
 ### Runtime-bound tokens and model location
 
 Agent Runtime gives agent identities runtime-bound (certificate-bound) tokens by default, and these tokens need mTLS. The multi-regional Vertex AI endpoints (`aiplatform.eu.rep.googleapis.com` and `aiplatform.us.rep.googleapis.com`) don't support mTLS yet (b/516639695, b/543491384). To keep model calls in a multi-region by default, the stage sets `model_location = "eu"` and turns runtime-bound tokens off (`enable_runtime_bound_token = false`).
