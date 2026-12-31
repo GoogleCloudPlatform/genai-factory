@@ -14,7 +14,7 @@
 
 # Set custom service endpoints in Agent Registry
 module "agent_registry" {
-  source          = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-registry?ref=v61.0.0"
+  source          = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-registry?ref=v62.0.0"
   project_id      = var.project_id
   location        = local.agent_gateway_region
   deletion_policy = local.deletion_policy

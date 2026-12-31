@@ -22,7 +22,7 @@ locals {
 
 module "vpc" {
   count      = var.networking_config.create ? 1 : 0
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-vpc?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-vpc?ref=v62.0.0"
   project_id = module.projects.projects["host"].project_id
   name       = var.networking_config.vpc_name
   subnets = [
@@ -40,7 +40,7 @@ module "vpc" {
 # Regional PSC endpoints for regional and multi-regional Google APIs
 module "psc_endpoints" {
   count      = var.networking_config.create ? 1 : 0
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v62.0.0"
   project_id = module.projects.projects["host"].project_id
   prefix     = var.networking_config.vpc_name
   regional_apis = {
@@ -56,7 +56,7 @@ module "psc_endpoints" {
 # DNS policies for Google APIs
 module "dns_policy_googleapis" {
   count      = var.networking_config.create ? 1 : 0
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns-response-policy?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns-response-policy?ref=v62.0.0"
   project_id = module.projects.projects["host"].project_id
   name       = "googleapis"
   factories_config = {

@@ -40,7 +40,7 @@ locals {
 }
 
 module "cloud_run" {
-  source              = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/cloud-run-v2?ref=v61.0.0"
+  source              = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/cloud-run-v2?ref=v62.0.0"
   type                = "SERVICE"
   project_id          = var.project_id
   name                = var.name

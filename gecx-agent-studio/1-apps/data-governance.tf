@@ -130,7 +130,7 @@ resource "google_data_loss_prevention_deidentify_template" "default" {
 # CX Agent Studio silently exports to a different dataset.
 module "bigquery-dataset" {
   count          = local._create_bq_dataset ? 1 : 0
-  source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/bigquery-dataset?ref=v61.0.0"
+  source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/bigquery-dataset?ref=v62.0.0"
   project_id     = var.project_id
   id             = replace("${var.name}_conversations", "-", "_")
   location       = upper(var.region_discovery_engine)
@@ -185,7 +185,7 @@ resource "google_bigquery_table" "conversations" {
 # Audio recordings of voice sessions (redacted if redaction is enabled).
 module "audio-bucket" {
   count                    = local._dg.audio_recording.enabled ? 1 : 0
-  source                   = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v61.0.0"
+  source                   = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v62.0.0"
   project_id               = var.project_id
   prefix                   = var.prefix
   name                     = "${local.bucket_name}-audio"
