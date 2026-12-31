@@ -96,7 +96,7 @@ resource "google_compute_network_attachment" "network_attachment" {
 }
 
 module "agent" {
-  source                     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-runtime?ref=v61.0.0"
+  source                     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/geap-agent-runtime?ref=v62.0.0"
   name                       = var.name
   project_id                 = var.project_id
   region                     = var.region
@@ -202,7 +202,7 @@ module "agent" {
 }
 
 module "firestore" {
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/firestore?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/firestore?ref=v62.0.0"
   project_id = var.project_id
   database = {
     name        = var.name
