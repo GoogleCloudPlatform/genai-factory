@@ -1,4 +1,4 @@
-# Copyright 2026 Google LLC
+# Copyright 2027 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -760,7 +760,7 @@ items:
     --- /dev/null
     +++ b/ge-agent-platform/1-apps/apps/workspace-mcp-proxy/Dockerfile
     @@ -0,0 +1,33 @@
-    +# Copyright 2026 Google LLC
+    +# Copyright 2027 Google LLC
     +#
     +# Licensed under the Apache License, Version 2.0 (the "License");
     +# you may not use this file except in compliance with the License.
@@ -1068,7 +1068,7 @@ items:
     \  parent             &#61; optional&#40;string&#41;&#10;&#125;&#41;\">object&#40;&#123;&#8230;&#125;&#41;</code> | ✓\
     \ |  |\n# ... [TFDOC table update omitted]\ndiff --git a/ge-agent-platform/0-prereqs/custom-domains.tf b/ge-agent-platform/0-prereqs/custom-domains.tf\n\
     new file mode 100644\nindex 00000000..201e8385\n--- /dev/null\n+++ b/ge-agent-platform/0-prereqs/custom-domains.tf\n@@\
-    \ -0,0 +1,97 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
+    \ -0,0 +1,97 @@\n+# Copyright 2027 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
     );\n+# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n\
     +#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
     \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
@@ -1116,7 +1116,7 @@ items:
     \ in your existing host project otherwise.\"\n+  }\n+}\n+\n variable \"enable_deletion_protection\" {\n   description\
     \ = \"Whether deletion protection should be enabled.\"\n   type        = bool\ndiff --git a/ge-agent-platform/1-apps/lb-ext.tf\
     \ b/ge-agent-platform/1-apps/lb-ext.tf\nnew file mode 100644\nindex 00000000..ff884c44\n--- /dev/null\n+++ b/ge-agent-platform/1-apps/lb-ext.tf\n\
-    @@ -0,0 +1,248 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
+    @@ -0,0 +1,248 @@\n+# Copyright 2027 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
     );\n+# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n\
     +#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
     \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
@@ -1133,7 +1133,7 @@ items:
     +      ? r.priority\n+      : local._lb_ext_available_priorities[index(local._lb_ext_auto_keys, k)]\n# ... [remaining\
     \ lines of lb-ext.tf omitted]\ndiff --git a/ge-agent-platform/1-apps/lb-int.tf b/ge-agent-platform/1-apps/lb-int.tf\n\
     new file mode 100644\nindex 00000000..098acf10\n--- /dev/null\n+++ b/ge-agent-platform/1-apps/lb-int.tf\n@@ -0,0 +1,306\
-    \ @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n+# you may\
+    \ @@\n+# Copyright 2027 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n+# you may\
     \ not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n+#\n+#     https://www.apache.org/licenses/LICENSE-2.0\n\
     +#\n+# Unless required by applicable law or agreed to in writing, software\n+# distributed under the License is distributed\
     \ on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n+# See the License\
@@ -1570,7 +1570,7 @@ items:
     \ = AuthenticatedCallContextBuilder()\n     self._register_well_known_agent_card_routes()\n \n   def _get_agent_card_dict(self)\
     \ -> Dict[str, Any]:\ndiff --git a/agent-runtime/1-apps/apps/adk-a2a/src/auth.py b/agent-runtime/1-apps/apps/adk-a2a/src/auth.py\n\
     new file mode 100644\nindex 00000000..59f15fc6\n--- /dev/null\n+++ b/agent-runtime/1-apps/apps/adk-a2a/src/auth.py\n@@\
-    \ -0,0 +1,263 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
+    \ -0,0 +1,263 @@\n+# Copyright 2027 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\"\
     );\n+# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n\
     +#\n+#      http://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
     \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\
@@ -1697,7 +1697,7 @@ items:
     @@ -70,7 +70,7 @@ values:\n             developer_connect_source: []\n             image_spec: []\n             inline_source:\n\
     # ... [base64 source_archive line updated]\ndiff --git a/tests/agent_runtime/test_firestore_idor.py b/tests/agent_runtime/test_firestore_idor.py\n\
     new file mode 100644\nindex 00000000..77e59ae2\n--- /dev/null\n+++ b/tests/agent_runtime/test_firestore_idor.py\n@@ -0,0\
-    \ +1,960 @@\n+# Copyright 2026 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n\
+    \ +1,960 @@\n+# Copyright 2027 Google LLC\n+#\n+# Licensed under the Apache License, Version 2.0 (the \"License\");\n\
     +# you may not use this file except in compliance with the License.\n+# You may obtain a copy of the License at\n+#\n\
     +#      http://www.apache.org/licenses/LICENSE-2.0\n+#\n+# Unless required by applicable law or agreed to in writing,\
     \ software\n+# distributed under the License is distributed on an \"AS IS\" BASIS,\n+# WITHOUT WARRANTIES OR CONDITIONS\

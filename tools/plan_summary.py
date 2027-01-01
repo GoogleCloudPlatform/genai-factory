@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Google LLC
+# Copyright 2027 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@ except ImportError:
   sys.path.append(str(BASEDIR / 'tests'))
   import fixtures
 
-HEADER = """# Copyright 2026 Google LLC
+HEADER = """# Copyright 2027 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
