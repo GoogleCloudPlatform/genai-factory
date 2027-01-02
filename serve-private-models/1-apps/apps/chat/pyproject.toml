@@ -8,9 +8,14 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]>=0.115.12",
-    "google-cloud-aiplatform[private_endpoints]>=1.90.0",
+    # Declare requests and urllib3>=2 directly instead of using the
+    # [private_endpoints] extra because google-cloud-aiplatform<=2.13.0 caps
+    # urllib3<1.27, which locks vulnerable urllib3 1.26.x releases.
+    "google-cloud-aiplatform>=1.90.0",
     "google-cloud-logging>=3.12.1",
     "google-cloud-modelarmor>=0.5.0",
+    "requests>=2.28.1",
+    "urllib3>=2.8.0,<3.0.0",
 ]
 
 [dependency-groups]

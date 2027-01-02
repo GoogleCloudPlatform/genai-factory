@@ -1,6 +1,6 @@
 # GenAI Factory
 
-[![Linting](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/linting.yml/badge.svg?event=schedule)](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/linting.yml) [![Tests](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/tests.yml/badge.svg?event=schedule)](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/tests.yml)
+[![Linting](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/linting.yml/badge.svg?event=schedule)](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/linting.yml) [![Integration Tests](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/tests-integration.yml/badge.svg?event=schedule)](https://github.com/GoogleCloudPlatform/genai-factory/actions/workflows/tests-integration.yml)
 
 Genai-factory is a collection of **end-to-end blueprints to deploy generative AI infrastructures** in GCP, following security best-practices.
 
@@ -11,7 +11,7 @@ Genai-factory is a collection of **end-to-end blueprints to deploy generative AI
 
 ## Cloud Foundation Fabric Compatibility
 
-Works with Cloud Foundation Fabric from [v61.0.0](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric/tree/v61.0.0).
+Works with Cloud Foundation Fabric [v62.0.0](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric/tree/v62.0.0).
 Compatibility with master is not guaranteed.
 
 ## Factories

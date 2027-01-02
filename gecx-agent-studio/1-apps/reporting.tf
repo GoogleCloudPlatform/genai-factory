@@ -60,7 +60,7 @@ locals {
 
 module "reporting-dataset" {
   count          = local.create_reporting ? 1 : 0
-  source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/bigquery-dataset?ref=v61.0.0"
+  source         = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/bigquery-dataset?ref=v62.0.0"
   project_id     = var.project_id
   id             = replace("${var.name}_reporting", "-", "_")
   location       = upper(var.region_discovery_engine)

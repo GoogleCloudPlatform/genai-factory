@@ -53,7 +53,7 @@ locals {
 
 # Deployment kits published for the CXAS SCRAPI cxas CLI.
 module "build-bucket" {
-  source                   = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v61.0.0"
+  source                   = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v62.0.0"
   project_id               = var.project_id
   prefix                   = var.prefix
   name                     = "${local.bucket_name}-build"
@@ -72,7 +72,7 @@ module "build-bucket" {
 
 # Knowledge base documents ingested into the data stores.
 module "kb-bucket" {
-  source                   = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v61.0.0"
+  source                   = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/gcs?ref=v62.0.0"
   project_id               = var.project_id
   prefix                   = var.prefix
   name                     = "${local.bucket_name}-kb"

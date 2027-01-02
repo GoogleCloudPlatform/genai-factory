@@ -21,7 +21,7 @@ locals {
 
 module "vpc" {
   count      = var.networking_config.create ? 1 : 0
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-vpc?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-vpc?ref=v62.0.0"
   project_id = module.projects.projects["host"].project_id
   name       = var.networking_config.vpc_name
   subnets = [
@@ -39,7 +39,7 @@ module "vpc" {
 # Regional PSC endpoints for regional and multi-regional Google APIs
 module "psc_endpoints" {
   count      = var.networking_config.create ? 1 : 0
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-psc-endpoint?ref=v62.0.0"
   project_id = module.projects.projects["host"].project_id
   prefix     = var.networking_config.vpc_name
   regional_apis = {
@@ -59,7 +59,7 @@ module "psc_endpoints" {
 # zones and ignores Cloud DNS response policies.
 module "dns_private_zones" {
   for_each      = local.rep_endpoints
-  source        = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns?ref=v61.0.0"
+  source        = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns?ref=v62.0.0"
   project_id    = module.projects.projects["host"].project_id
   name          = "${var.networking_config.vpc_name}-${each.key}"
   force_destroy = !var.enable_deletion_protection
@@ -85,7 +85,7 @@ module "dns_private_zones" {
 # DNS policies for Google APIs
 module "dns_policy_googleapis" {
   count      = var.networking_config.create ? 1 : 0
-  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns-response-policy?ref=v61.0.0"
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/dns-response-policy?ref=v62.0.0"
   project_id = module.projects.projects["host"].project_id
   name       = "googleapis"
   factories_config = {
@@ -99,7 +99,7 @@ module "dns_policy_googleapis" {
 # to go to the Internet. You can substitute this with your favorite proxy.
 module "secure-web-proxy" {
   count        = var.networking_config.create ? 1 : 0
-  source       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-swp?ref=v61.0.0"
+  source       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric//modules/net-swp?ref=v62.0.0"
   project_id   = module.projects.projects["host"].project_id
   region       = var.region
   name         = "proxy-0"
