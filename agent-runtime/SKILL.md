@@ -53,6 +53,10 @@ agent_gateway_ids = {
 
 When this stage deploys in a different project from `ge-agent-platform`, add this project's numeric project number (`var.number`) to `agent_gateway_config.consumer_project_numbers` in [`ge-agent-platform/1-apps`](../ge-agent-platform/SKILL.md#cross-project-agent-runtime-consumers) so the Vertex AI service agent gets `roles/networkservices.viewer` on the gateway project before `CreateReasoningEngine` runs.
 
+### Restrict Direct Model Access (`0-prereqs`)
+
+By default, every agent in the project can call models directly. To allow only approved agents, add `iam_deny_policies` to [`service-01.yaml`](./0-prereqs/data/projects/service-01.yaml) and list the approved `agent_identity` values in `exception_principals` (snippet in [`1-apps/README.md`](./1-apps/README.md#direct-model-access)). Creating, updating, and deleting the policy requires `roles/iam.denyAdmin` on the organization (it can't be granted at the project level). Policy changes take a couple of minutes to propagate.
+
 ### Push Code Updates & Query Agent
 
 `module.agent` sets `managed = false` ([`1-apps/main.tf`](./1-apps/main.tf)) so local code edits do not recreate the Reasoning Engine on `terraform apply`.

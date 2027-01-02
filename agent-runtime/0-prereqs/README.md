@@ -25,6 +25,8 @@ Alternatively, you can grant the more permissive `roles/owner` role on the organ
 
 If you create the networking stack using this stage, you must also grant yourself the `roles/compute.xpnAdmin` role on the organization or folder.
 
+If you configure `iam_deny_policies` in the [service project file](data/projects/service-01.yaml), for example to [restrict direct model access](../1-apps/README.md#direct-model-access), you also need the `roles/iam.denyAdmin` role on the organization to create, update, and delete the policy. This role can't be granted at the project level.
+
 ## Deploy the stage
 
 > [!NOTE]
